@@ -344,6 +344,17 @@ public class GamepadTests
     }
 
     [Fact]
+    public void In_review_L1_with_the_dpad_changes_workspace_once_per_press()
+    {
+        var m = new InputMapper();
+        m.Update(Press(PadButton.L1), 0.016);
+        var actions = Hold(m, Press(PadButton.L1, PadButton.DpadRight), 1.5);
+        Assert.Equal(new[] { GamepadAction.NextWorkspace }, actions);
+        m.Update(Press(PadButton.L1), 0.016);
+        Assert.Equal(new[] { GamepadAction.PreviousWorkspace }, m.Update(Press(PadButton.L1, PadButton.DpadLeft), 0.016).Actions);
+    }
+
+    [Fact]
     public void In_navigation_the_face_buttons_drive_the_interface()
     {
         var m = new InputMapper { Mode = PadMode.Navigate };

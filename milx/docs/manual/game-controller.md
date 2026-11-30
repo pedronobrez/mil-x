@@ -42,7 +42,7 @@ cannot describe a layout the controller does not have. It follows the manual's l
 | ○ Circle | Misannotation, next feature | Tag: coelution |
 | □ Square | Magnify the sample in focus | Tag: overannotation |
 | △ Triangle | Re-integrate all samples with the window in the boxes | Re-integrate this sample only |
-| D-pad → / ← | Next / previous feature (held: repeats) | |
+| D-pad → / ← | Next / previous feature (held: repeats) | Next / previous workspace: leaves the review |
 | D-pad ↑ | Next unreviewed | |
 | D-pad ↓ | Integration window back to the run's | Clear tags |
 | R1 | Next evidence tab | Previous evidence tab |
@@ -73,6 +73,11 @@ every field — with no mouse and no keyboard. Hold **Options** for a moment to 
 still shows the map, which always draws the layout in use. MIL-X also switches by itself: entering
 the Analytics workspace with a result loaded starts review mode, leaving it starts navigation, and
 any dialog in front is always navigated. The light bar is white in navigation mode.
+
+Two things keep the review from being a place the controller cannot leave. In review mode
+**L1 + D-pad → / ←** goes to the next or previous workspace, which ends the review. And L1 / R1 in
+navigation mode pass *through* Analytics without starting the review: the controller stays a
+remote there until Options is held.
 
 | Control | Navigation mode |
 | --- | --- |

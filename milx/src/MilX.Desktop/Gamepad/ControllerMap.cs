@@ -97,6 +97,9 @@ public static class ControllerMap
 
         new(PadButton.DpadRight, false, GamepadAction.NextFeature, "Next feature", "Próxima feature"),
         new(PadButton.DpadLeft, false, GamepadAction.PreviousFeature, "Previous feature", "Feature anterior"),
+        // the way out of Analytics from review mode; leaving it starts navigation mode
+        new(PadButton.DpadRight, true, GamepadAction.NextWorkspace, "Next workspace (leaves the review)", "Próximo workspace (sai da revisão)"),
+        new(PadButton.DpadLeft, true, GamepadAction.PreviousWorkspace, "Previous workspace (leaves the review)", "Workspace anterior (sai da revisão)"),
         new(PadButton.DpadUp, false, GamepadAction.NextUnreviewed, "Next unreviewed", "Próxima não revisada"),
         new(PadButton.DpadDown, false, GamepadAction.ResetWindow, "Window back to the run's", "Janela de volta à do run"),
         new(PadButton.DpadDown, true, GamepadAction.ClearTags, "Clear tags", "Limpar tags"),

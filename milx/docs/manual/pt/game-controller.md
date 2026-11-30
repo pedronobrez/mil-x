@@ -42,7 +42,7 @@ descrever um mapa que o controle não tem. Ele segue o idioma do manual.
 | ○ Círculo | Anotação errada e avançar | Tag: coeluição |
 | □ Quadrado | Ampliar a amostra em foco | Tag: sobreanotação |
 | △ Triângulo | Reintegrar todas as amostras com a janela das caixas | Reintegrar só esta amostra |
-| Direcional → / ← | Próxima / anterior feature (segurado: repete) | |
+| Direcional → / ← | Próxima / anterior feature (segurado: repete) | Próximo / anterior workspace: sai da revisão |
 | Direcional ↑ | Próxima não revisada | |
 | Direcional ↓ | Janela de integração de volta à do run | Limpar tags |
 | R1 | Próxima aba de evidência | Aba de evidência anterior |
@@ -73,6 +73,11 @@ de íons. O **modo navegação** conduz a aplicação inteira — todo workspace
 mostrando o mapa, que sempre desenha o mapa em uso. O MIL-X também troca sozinho: entrar no
 workspace Analytics com um resultado carregado inicia o modo revisão, sair dele inicia a navegação,
 e qualquer diálogo à frente é sempre navegado. A barra de luz fica branca no modo navegação.
+
+Duas coisas impedem que a revisão vire um lugar de onde o controle não sai. No modo revisão,
+**L1 + direcional → / ←** vai ao workspace seguinte ou anterior, o que encerra a revisão. E L1 / R1
+no modo navegação *atravessam* o Analytics sem iniciar a revisão: o controle continua um controle
+remoto ali até Options ser segurado.
 
 | Controle | Modo navegação |
 | --- | --- |

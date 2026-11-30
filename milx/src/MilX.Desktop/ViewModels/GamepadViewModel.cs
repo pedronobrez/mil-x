@@ -32,6 +32,10 @@ public sealed partial class GamepadViewModel : ViewModelBase
     private KnownDelta? _lastRulerMatch;
     private IReadOnlyList<HapticStep>? _prefix;
     private bool _padNavigating;
+    private bool _padSwitchingWorkspace;
+
+    /// <summary>Explorer, Analytics, Method, Samples, Statistics.</summary>
+    private const int WorkspaceCount = 5;
 
     public GamepadViewModel(MainWindowViewModel main, SettingsService settings)
     {
@@ -45,7 +49,11 @@ public sealed partial class GamepadViewModel : ViewModelBase
         // entering the review with a result to review switches to review mode; leaving it, to navigation
         main.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(MainWindowViewModel.SelectedWorkspace)) Mode = SuitedMode();
+            if (e.PropertyName != nameof(MainWindowViewModel.SelectedWorkspace)) return;
+            // L1/R1 passing through Analytics in navigation mode must not be caught there: the pad
+            // stays a remote until Options is held, or the workspace is chosen some other way
+            if (_padSwitchingWorkspace && Mode == PadMode.Navigate) return;
+            Mode = SuitedMode();
         };
         Mode = SuitedMode();
         OnModeChanged(Mode);
@@ -216,7 +224,10 @@ public sealed partial class GamepadViewModel : ViewModelBase
     /// <summary>The mode the frame is read in: a dialog in front always means navigation.</summary>
     private PadMode EffectiveMode => DialogInFront() ? PadMode.Navigate : Mode;
 
-    private void OnFrame(MappedFrame frame, double dt)
+    private void OnFrame(MappedFrame frame, double dt) => HandleFrame(frame, dt);
+
+    /// <summary>One frame of the controller, already mapped to actions. Public for the tests.</summary>
+    public void HandleFrame(MappedFrame frame, double dt)
     {
         if (WindowOpen) State = _service?.State ?? GamepadState.Idle;
         var raw = _service?.State ?? GamepadState.Idle;
@@ -247,6 +258,15 @@ public sealed partial class GamepadViewModel : ViewModelBase
                 HapticsEnabled = !HapticsEnabled;
                 LastAction = HapticsEnabled ? "Vibration on" : "Vibration off";
                 if (HapticsEnabled) Play(HapticPatterns.Commit);
+                continue;
+            }
+            if (action is GamepadAction.PreviousWorkspace or GamepadAction.NextWorkspace)
+            {
+                // the way out of the review without changing mode first: leaving Analytics starts navigation
+                var step = action == GamepadAction.NextWorkspace ? 1 : -1;
+                _main.SelectedWorkspace = ((_main.SelectedWorkspace + step) % WorkspaceCount + WorkspaceCount) % WorkspaceCount;
+                Play(HapticPatterns.Detent);
+                LastAction = Language == "pt" ? "Saiu da revisão · " + ModeText : "Left the review · " + ModeText;
                 continue;
             }
             if (!ReviewOnScreen || !Analytics.HasResults) continue;
@@ -433,7 +453,24 @@ public sealed partial class GamepadViewModel : ViewModelBase
             }
             var label = ControllerMap.NavButtons.FirstOrDefault(b => b.Action == action);
             if (label is not null) LastAction = Language == "pt" ? label.Pt : label.En;
-            var outcome = Navigator?.Do(action) ?? NavOutcome.Nothing;
+            NavOutcome outcome;
+            if (action is GamepadAction.PreviousWorkspace or GamepadAction.NextWorkspace)
+            {
+                _padSwitchingWorkspace = true;
+                try { outcome = Navigator?.Do(action) ?? NavOutcome.Nothing; }
+                finally { _padSwitchingWorkspace = false; }
+                if (_main.SelectedWorkspace == 1 && Analytics.HasResults && !DialogInFront())
+                {
+                    LastAction = Language == "pt" ? "Analytics · segure Options para revisar" : "Analytics · hold Options to review";
+                    _main.Status = Language == "pt"
+                        ? "Controle em modo navegação: segure Options para revisar, L1 / R1 trocam de workspace."
+                        : "Controller in navigation mode: hold Options to review, L1 / R1 change workspace.";
+                }
+            }
+            else
+            {
+                outcome = Navigator?.Do(action) ?? NavOutcome.Nothing;
+            }
             Play(outcome switch
             {
                 NavOutcome.Moved => HapticPatterns.Detent,
