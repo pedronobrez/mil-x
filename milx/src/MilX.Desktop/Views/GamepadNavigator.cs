@@ -33,7 +33,7 @@ public sealed class GamepadNavigator : IUiNavigator
 {
     private readonly MainWindow _main;
     private readonly MainWindowViewModel _vm;
-    private readonly Pointer _pointer = new(Pointer.GetNextFreeId(), PointerType.Mouse, true);
+    private readonly Pointer _pointer = new(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
 
     private Border? _highlight;
     private ShapePath? _cursor;
