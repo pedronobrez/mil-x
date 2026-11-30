@@ -14,6 +14,13 @@ The version shown in **Help ▸ About MIL-X** and in the window's probe is the o
 
 The current version. It tracks MS-DIAL 5.5.260817.
 
+**Reviewing with a game controller.** A DualSense, read through SDL2, as a review instrument: the
+verdict on the face buttons with L1 as a shift for the softer tags, the retention view on the
+sticks and triggers, a light bar coloured by a triage index of the annotation's confidence,
+vibration patterns for arrival, verdicts, edges and the end of the list, two fingers on the
+touchpad to draw an integration window or to measure Δm/z between two peaks, and a live map of the
+buttons in its own window. See [[game-controller]].
+
 **The command line MIL-X shares with MIL-Q.** `milx` implements the suite's contract
 (`docs/CLI-CONTRACT.md`, `mil-cli/1`, byte-identical in both repositories): `selftest`, `info`,
 `scans`, `xic`, `spectrum`, `isotopes`, `batch-xic`, `convert`, `export`, `serve`, and MS-DIAL's

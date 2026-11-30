@@ -93,7 +93,42 @@ public partial class MainWindow : Window
             else Opened += (_, _) => Dispatcher.UIThread.Post(() => { if (_vm?.Settings.Current.IonTableDetached == true) DetachIonTable(true); });
         }
         _vm.GatherReport = GatherReport;
+        AttachGamepad(_vm);
         AttachProbe(_vm);
+    }
+
+    private ControllerWindow? _controllerWindow;
+
+    /// <summary>
+    /// Starts the game controller once the window is on screen, and lets Options on the controller
+    /// open and close its map. The controller only acts while one of MIL-X's own windows is active.
+    /// </summary>
+    private void AttachGamepad(MainWindowViewModel vm)
+    {
+        vm.Gamepad.ToggleWindow = () =>
+        {
+            if (_controllerWindow is null)
+            {
+                _controllerWindow = new ControllerWindow(vm.Gamepad);
+                _controllerWindow.Closed += (_, _) => _controllerWindow = null;
+                _controllerWindow.Show(this);
+            }
+            else if (_controllerWindow.IsActive)
+            {
+                _controllerWindow.Close();
+            }
+            else
+            {
+                _controllerWindow.Activate();
+            }
+        };
+        bool AnyOwnWindowActive() =>
+            Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+                ? desktop.Windows.Any(w => w.IsActive)
+                : IsActive;
+        if (IsVisible) vm.Gamepad.Start(AnyOwnWindowActive);
+        else Opened += (_, _) => vm.Gamepad.Start(AnyOwnWindowActive);
+        Closed += (_, _) => vm.Gamepad.Shutdown();
     }
 
     /// <summary>

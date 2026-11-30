@@ -30,6 +30,12 @@ public sealed class AppSettings
     public bool IonTableDetached { get; set; } = false;
     /// <summary>How the last figure was exported, which is what the next export dialog opens with.</summary>
     public Charts.ChartExportOptions ChartExport { get; set; } = new();
+    /// <summary>Read a game controller (DualSense) when one is connected.</summary>
+    public bool GamepadEnabled { get; set; } = true;
+    /// <summary>The controller vibrates on review events.</summary>
+    public bool GamepadHaptics { get; set; } = true;
+    /// <summary>How strongly, 0…1.</summary>
+    public double GamepadHapticStrength { get; set; } = 0.8;
 }
 
 /// <summary>

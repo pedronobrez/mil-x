@@ -1,0 +1,123 @@
+namespace MilX.Desktop.Gamepad;
+
+/// <summary>What a press of the controller does in the review.</summary>
+public enum GamepadAction
+{
+    None,
+    ConfirmAndNext,
+    RejectAndNext,
+    TagLowQuality,
+    TagCoelution,
+    TagOverannotation,
+    ClearTags,
+    ApplyWindowToAll,
+    ApplyWindowToSample,
+    ResetWindow,
+    ToggleMagnify,
+    NextFeature,
+    PreviousFeature,
+    NextUnreviewed,
+    NextSample,
+    PreviousSample,
+    NextPage,
+    PreviousPage,
+    NextEvidenceTab,
+    PreviousEvidenceTab,
+    Undo,
+    Redo,
+    ResetView,
+    ZoomToPeak,
+    ToggleControllerWindow,
+    SaveReview,
+    ToggleHaptics,
+    TouchpadCommit,
+}
+
+/// <summary>One button, alone or with L1 held, and what it does; in English and in Portuguese.</summary>
+public sealed record ButtonBinding(PadButton Button, bool WithL1, GamepadAction Action, string En, string Pt);
+
+/// <summary>A control that is not a button press (a stick, a trigger, the touchpad), described for the map.</summary>
+public sealed record AnalogBinding(string Control, string En, string Pt);
+
+/// <summary>
+/// The whole layout, in one place. The mapper reads it to decide what a press does and the
+/// controller window reads it to draw the map, so the picture cannot drift from the behaviour:
+/// change a line here and both follow.
+///
+/// The layout keeps the verdict on the face buttons, where a thumb rests: Cross and Circle are the
+/// two answers a pass gives most, and both move on to the next feature. L1 is a shift key, never an
+/// action of its own, and gives the face buttons the three softer verdicts, so all five MS-DIAL tags
+/// are one press or one chord away. The PS button is left alone: macOS opens Launchpad with it.
+/// </summary>
+public static class ControllerMap
+{
+    public static readonly IReadOnlyList<ButtonBinding> Buttons = new ButtonBinding[]
+    {
+        new(PadButton.Cross, false, GamepadAction.ConfirmAndNext, "Confirm, next feature", "Confirmar e avançar"),
+        new(PadButton.Circle, false, GamepadAction.RejectAndNext, "Misannotation, next feature", "Anotação errada e avançar"),
+        new(PadButton.Triangle, false, GamepadAction.ApplyWindowToAll, "Re-integrate all samples", "Reintegrar todas as amostras"),
+        new(PadButton.Square, false, GamepadAction.ToggleMagnify, "Magnify sample in focus", "Ampliar amostra em foco"),
+
+        new(PadButton.Cross, true, GamepadAction.TagLowQuality, "Tag: low quality spectrum", "Tag: espectro de baixa qualidade"),
+        new(PadButton.Circle, true, GamepadAction.TagCoelution, "Tag: coelution", "Tag: coeluição"),
+        new(PadButton.Square, true, GamepadAction.TagOverannotation, "Tag: overannotation", "Tag: sobreanotação"),
+        new(PadButton.Triangle, true, GamepadAction.ApplyWindowToSample, "Re-integrate this sample only", "Reintegrar só esta amostra"),
+
+        new(PadButton.DpadRight, false, GamepadAction.NextFeature, "Next feature", "Próxima feature"),
+        new(PadButton.DpadLeft, false, GamepadAction.PreviousFeature, "Previous feature", "Feature anterior"),
+        new(PadButton.DpadUp, false, GamepadAction.NextUnreviewed, "Next unreviewed", "Próxima não revisada"),
+        new(PadButton.DpadDown, false, GamepadAction.ResetWindow, "Window back to the run's", "Janela de volta à do run"),
+        new(PadButton.DpadDown, true, GamepadAction.ClearTags, "Clear tags", "Limpar tags"),
+
+        new(PadButton.R1, false, GamepadAction.NextEvidenceTab, "Next evidence tab", "Próxima aba de evidência"),
+        new(PadButton.R1, true, GamepadAction.PreviousEvidenceTab, "Previous evidence tab", "Aba de evidência anterior"),
+
+        new(PadButton.L3, false, GamepadAction.ResetView, "Reset retention view", "Restaurar vista de RT"),
+        new(PadButton.R3, false, GamepadAction.ZoomToPeak, "Zoom to the peak", "Zoom no pico"),
+
+        new(PadButton.Create, false, GamepadAction.Undo, "Undo", "Desfazer"),
+        new(PadButton.Create, true, GamepadAction.Redo, "Redo", "Refazer"),
+        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map", "Mostrar este mapa"),
+        new(PadButton.Options, true, GamepadAction.SaveReview, "Save review", "Salvar revisão"),
+        new(PadButton.Mute, false, GamepadAction.ToggleHaptics, "Vibration on/off", "Vibração liga/desliga"),
+        new(PadButton.TouchpadClick, false, GamepadAction.TouchpadCommit, "Set window / keep measurement", "Fixar janela / guardar medida"),
+    };
+
+    public static readonly IReadOnlyList<AnalogBinding> Analog = new AnalogBinding[]
+    {
+        new("L1", "Hold: second layer (grey labels)", "Segurar: segunda camada (rótulos cinza)"),
+        new("LeftStick", "← → pan retention time · ↑ ↓ panel pages", "← → desloca o RT · ↑ ↓ páginas de painéis"),
+        new("RightStick", "↑ ↓ browse features · ← → sample in focus", "↑ ↓ percorre features · ← → amostra em foco"),
+        new("L2", "Zoom out (pressure = speed)", "Zoom out (pressão = velocidade)"),
+        new("R2", "Zoom in (pressure = speed)", "Zoom in (pressão = velocidade)"),
+        new("Touchpad", "Peaks: two fingers draw the integration window · MS/MS, Isotopes: two fingers measure Δm/z",
+                        "Picos: dois dedos desenham a janela de integração · MS/MS, Isótopos: dois dedos medem Δm/z"),
+        new("LightBar", "Colour = confidence in the annotation (red → green)", "Cor = confiança na anotação (vermelho → verde)"),
+    };
+
+    /// <summary>The action of a press, given whether L1 is held. A chord without a binding falls back to the plain press.</summary>
+    public static GamepadAction Resolve(PadButton button, bool l1Held)
+    {
+        if (l1Held)
+        {
+            foreach (var b in Buttons)
+            {
+                if (b.Button == button && b.WithL1) return b.Action;
+            }
+        }
+        foreach (var b in Buttons)
+        {
+            if (b.Button == button && !b.WithL1) return b.Action;
+        }
+        return GamepadAction.None;
+    }
+
+    public static ButtonBinding? Find(PadButton button, bool withL1)
+    {
+        foreach (var b in Buttons)
+        {
+            if (b.Button == button && b.WithL1 == withL1) return b;
+        }
+        return null;
+    }
+}

@@ -6,6 +6,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
+    <!-- the SDL2 binding for the game controller takes its entry points as function pointers (Gamepad/Sdl2Native.cs) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <RootNamespace>MilX.Desktop</RootNamespace>
     <AssemblyName>MIL-X</AssemblyName>
     <ApplicationIcon />

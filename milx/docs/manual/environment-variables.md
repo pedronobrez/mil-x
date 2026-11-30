@@ -24,6 +24,8 @@ NAME=value` or from a terminal.
 | `MILX_SETTINGS_DIR` | the folder for `settings.json` instead of `~/.config/MIL-X` |
 | `MILX_CACHE` | the root of the survey-scan cache instead of `~/Library/Caches/MIL-X` (the cache lives in `spectra` under it) |
 | `MILX_THEME` | `dark` or `light` for this session, ignoring the setting |
+| `MILX_GAMEPAD` | `0` keeps the game controller off for this session (see [[game-controller]]) |
+| `MILX_SDL2_PATH` | the SDL2 library the game controller is read through, instead of the bundle's copy or Homebrew's |
 
 ## Raw data
 

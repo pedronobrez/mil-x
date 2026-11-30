@@ -64,6 +64,17 @@ cp "$WORK/MIL-X.icns" "$APP/Contents/Resources/MIL-X.icns"
 rm -rf "$APP"/Contents/MacOS/plugins/*/runtimes/win
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# SDL2 for the game controller: carried when this Mac has it, so the bundle works without Homebrew.
+# The application loads it at run time and runs without it, so a bundle built without is still whole.
+for sdl in "${MILX_SDL2_PATH:-}" /opt/homebrew/lib/libSDL2-2.0.0.dylib /usr/local/lib/libSDL2-2.0.0.dylib; do
+  if [ -n "$sdl" ] && [ -f "$sdl" ]; then
+    cp -L "$sdl" "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+    chmod u+w "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+    echo "[bundle] SDL2 for the game controller: $sdl"
+    break
+  fi
+done
+
 document_type() { # <name> <extensions…> ; role and icon are the same for all of them
   local name="$1"; shift
   printf '    <dict>\n'

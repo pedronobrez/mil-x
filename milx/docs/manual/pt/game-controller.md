@@ -1,0 +1,138 @@
+---
+title: Revisando com um controle de videogame
+section: Reviewing
+order: 26
+summary: Um DualSense (ou qualquer controle que o SDL conheça) como instrumento de revisão — o mapa de botões, a barra de luz pela confiança, a vibração e os dois gestos do touchpad.
+---
+
+# Revisando com um controle de videogame
+
+Uma passada de revisão são alguns milhares de pequenas decisões tomadas com os olhos na evidência.
+Um controle de videogame mantém as duas mãos paradas e os olhos na tela: o veredito fica sob o
+polegar direito, a navegação sob o esquerdo, a vista de retenção nos analógicos e gatilhos, e o
+próprio controle devolve informação pela barra de luz e pela vibração. O MIL-X lê um **DualSense**
+de PlayStation por inteiro — touchpad e os dois motores incluídos — e qualquer outro controle que
+o SDL conheça, pelas mesmas posições de botão.
+
+O controle age onde as teclas de revisão agem: no workspace Analytics, ou com a tabela de íons na
+sua própria janela (veja [[review-tags]]). Ele é ignorado enquanto outra aplicação está à frente,
+para que um controle esquecido na mesa não revise nada por trás de um navegador.
+
+## Conectando
+
+Pareie o DualSense com o macOS uma vez: segure **PS** e **Create** até a barra de luz piscar e
+escolha-o em Ajustes do Sistema ▸ Bluetooth. Um cabo USB-C também funciona, com latência menor.
+
+O MIL-X lê controles pelo **SDL2**, que ele carrega ao iniciar. Instale com `brew install sdl2`;
+um bundle construído num Mac que o tenha leva a sua própria cópia. Sem o SDL2 todo o resto funciona
+como antes e a janela do controle diz o que falta. **View ▸ Game controller (DualSense)…**, ou
+**Options** no controle, abre essa janela.
+
+## O mapa
+
+A janela do controle desenha o controle com cada botão rotulado, ao vivo: um botão apertado acende,
+os analógicos se movem, os dedos no touchpad aparecem, e segurar L1 traz a segunda camada para a
+frente. Os rótulos vêm da mesma tabela com que o controle é lido, de modo que o desenho não pode
+descrever um mapa que o controle não tem. Ele segue o idioma do manual.
+
+| Controle | Sozinho | Com L1 segurado |
+| --- | --- | --- |
+| ✕ Xis | Confirmar e avançar | Tag: espectro de baixa qualidade |
+| ○ Círculo | Anotação errada e avançar | Tag: coeluição |
+| □ Quadrado | Ampliar a amostra em foco | Tag: sobreanotação |
+| △ Triângulo | Reintegrar todas as amostras com a janela das caixas | Reintegrar só esta amostra |
+| Direcional → / ← | Próxima / anterior feature (segurado: repete) | |
+| Direcional ↑ | Próxima não revisada | |
+| Direcional ↓ | Janela de integração de volta à do run | Limpar tags |
+| R1 | Próxima aba de evidência | Aba de evidência anterior |
+| L3 / R3 | Restaurar a vista de RT / zoom nos picos | |
+| Create | Desfazer | Refazer |
+| Options | Mostrar o mapa | Salvar revisão |
+| Mute | Vibração liga e desliga | |
+| Clique do touchpad | Fixar a janela / guardar a medida | |
+
+L1 é uma tecla de shift e nunca age sozinho. As tags mais brandas não avançam para a próxima
+feature: elas pedem uma segunda olhada. **PS** fica de fora porque o macOS abre o Launchpad com
+ele; desligue isso em Ajustes do Sistema ▸ Controles de Jogo se atrapalhar.
+
+Os controles analógicos:
+
+- **Analógico esquerdo** — esquerda e direita deslocam o tempo de retenção dos painéis de pico,
+  devagar perto do centro e rápido na borda; cima e baixo viram as páginas dos painéis.
+- **Analógico direito** — cima e baixo percorrem as features, mais rápido quanto mais empurrado;
+  esquerda e direita mudam a amostra em foco.
+- **L2 / R2** — zoom out e in; a pressão é a velocidade.
+
+## A barra de luz: confiança, não veredito
+
+A barra de luz mostra o quanto a anotação da feature selecionada merece crédito, do vermelho ao
+verde passando pelo âmbar. Ela não mostra a tag que você deu: está ali para dizer onde olhar antes
+de decidir. A janela do controle mostra o número e as suas partes.
+
+O índice multiplica duas metades. A metade da **anotação** é como o nome foi obtido — um match
+espectral completo, uma sugestão de score baixo, só a massa, ou nada — escalada pelo score total do
+MS-DIAL, e menor sem MS/MS. A metade do **pico** é se há um pico cromatográfico por trás: o
+sinal-ruído em escala log (3 não conta nada, 100 conta tudo) e o percentual de preenchimento. Vêm
+então duas penalidades: um íon que o run marcou como isótopo de outro (pela metade), e uma feature
+que os brancos também carregam (até 0,3 com o branco a 50 % das amostras). A anotação pesa mais,
+porque a luz é sobre o nome: um pico perfeito sem nome aparece vermelho.
+
+É um **índice de triagem**, feito para ordenar a atenção. Ele não foi calibrado contra um conjunto
+de identidades conhecidas e não deve ser relatado como uma probabilidade.
+
+## A vibração
+
+Cada padrão significa uma coisa:
+
+| Sentido | Significa |
+| --- | --- |
+| um toque quase imperceptível ao chegar | a confiança da nova feature é alta |
+| um toque mais firme ao chegar | média |
+| duas batidas fortes ao chegar | baixa: olhe antes de apertar ✕ |
+| um toque seco, depois a chegada | confirmada |
+| duas batidas curtas, depois a chegada | anotação errada |
+| um pequeno "clique" enquanto desenha a janela | uma borda cruzou a borda do próprio run ou o ápice |
+| um toque duplo na régua | os dois picos estão a uma distância conhecida |
+| uma vibração longa | o fim da lista, ou todas as features do filtro revisadas |
+| uma vibração grave | a ação não pôde ser feita (nada selecionado, sem janela, um resultado exportado) |
+
+A intensidade é ajustada na janela do controle; **Mute** no controle liga e desliga.
+
+## Desenhando uma janela de integração com dois dedos
+
+Com os painéis de pico na tela, ponha dois dedos no touchpad. A largura do touchpad representa a
+faixa de retenção que a amostra em foco mostra, então o dedo da esquerda é o início da janela e o da
+direita o fim, e uma janela tracejada marcada *touchpad* os acompanha em todos os painéis. Um
+"clique" tátil marca cada cruzamento das bordas do próprio run e do ápice. **Clique** no touchpad
+para fixar a janela na faixa de integração; levantar os dedos sem clicar a cancela. Depois **△** a
+aplica a todas as amostras, ou **L1 + △** só à amostra em foco — a mesma reintegração de
+[[reintegration]], com as mesmas definições de altura e área.
+
+## Medindo Δm/z com dois dedos
+
+Com a aba de evidência **MS/MS** ou **Isotopes** à mostra, o mesmo gesto vira uma régua. Cada dedo
+se prende a um pico — o mais alto dentro de um pequeno raio, porque o pico que vale medir é o que se
+destaca — e a janela do controle desenha o espectro na mesma faixa do touchpad, com os dois picos
+marcados. A distância recebe um nome quando bate, dentro da tolerância de centroide do run (MS1 em
+Isotopes, MS2 em MS/MS):
+
+- o espaçamento do ¹³C nas cargas 1 a 4 (1,00335/z), que lê o estado de carga de um envelope;
+- as perdas neutras comuns — H₂O, NH₃, CO, CO₂, HCOOH, fosfocolina (183,066), fosfoetanolamina
+  (141,019), serina (87,032), fosfosserina (185,009), fosfato de inositol + NH₃ (277,056), hexose,
+  desoxi-hexose, glicerol — e CH₂, C₂H₄ e H₂ ao longo de uma cadeia;
+- as diferenças entre os adutos usuais: Na/H, K/H, K/Na, NH₄/H, Cl⁻ e formiato contra a
+  desprotonação.
+
+O erro vem em mDa e em ppm do íon mais pesado. Clicar no touchpad escreve a leitura na linha de
+status.
+
+## Quando não responde
+
+- **A janela diz que o SDL2 não foi encontrado** — `brew install sdl2`, ou aponte `MILX_SDL2_PATH`
+  para `libSDL2-2.0.0.dylib` ([[environment-variables]]).
+- **Os botões funcionam mas nada vibra pelo Bluetooth** — o SDL precisa da 2.0.18 ou mais nova para
+  a vibração sem fio do DualSense; atualize, ou use o cabo.
+- **Nada acontece** — o controle só age no workspace Analytics com um resultado carregado, e só
+  enquanto o MIL-X é a aplicação ativa.
+- **Para mantê-lo desligado** — desmarque *Usar o controle* na sua janela, ou inicie com
+  `MILX_GAMEPAD=0`.

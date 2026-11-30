@@ -256,6 +256,13 @@ public sealed class LineChart : ChartBase
                 ctx.DrawLine(pen, new Point(x0, plot.Y), new Point(x0, plot.Bottom));
                 ctx.DrawLine(pen, new Point(x1, plot.Y), new Point(x1, plot.Bottom));
             }
+            else if (w.Label == "touchpad")
+            {
+                // a window being drawn with the game controller's touchpad: firm edges, so the fingers can be followed
+                var pen = new Pen(new SolidColorBrush(AccentColor), 1.6, dashStyle: DashStyle.Dash);
+                ctx.DrawLine(pen, new Point(x0, plot.Y), new Point(x0, plot.Bottom));
+                ctx.DrawLine(pen, new Point(x1, plot.Y), new Point(x1, plot.Bottom));
+            }
             if (!string.IsNullOrEmpty(w.Label) && !Compact)
             {
                 var ft = MakeText(w.Label!, 9.5, MutedBrush);
