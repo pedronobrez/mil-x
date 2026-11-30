@@ -83,6 +83,19 @@ for sdl in "${MILX_SDL2_PATH:-}" /opt/homebrew/lib/libSDL2-2.0.0.dylib /usr/loca
     cp -L "$sdl" "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
     chmod u+w "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
     echo "[bundle] SDL2 for the game controller: $sdl"
+    # Homebrew's sdl2 is sdl2-compat: SDL2's interface over SDL3, which it opens as it loads, from
+    # beside itself first — and aborts the whole process when it is not there. So SDL3 comes too.
+    if grep -q "sdl2-compat" "$sdl"; then
+      sdl3="$(dirname "$sdl")/libSDL3.dylib"
+      if [ -f "$sdl3" ]; then
+        cp -L "$sdl3" "$APP/Contents/MacOS/libSDL3.dylib"
+        chmod u+w "$APP/Contents/MacOS/libSDL3.dylib"
+        echo "[bundle] SDL3 behind it (sdl2-compat): $sdl3"
+      else
+        rm -f "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+        echo "[bundle] sdl2-compat without its SDL3 ($sdl3): left out, the controller needs SDL2 on the machine"
+      fi
+    fi
     break
   fi
 done
