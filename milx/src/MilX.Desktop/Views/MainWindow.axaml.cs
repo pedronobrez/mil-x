@@ -126,6 +126,15 @@ public partial class MainWindow : Window
             Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
                 ? desktop.Windows.Any(w => w.IsActive)
                 : IsActive;
+        // navigation mode: the whole interface from the controller
+        var navigator = new GamepadNavigator(this, vm);
+        vm.Gamepad.Navigator = navigator;
+        vm.Gamepad.DialogInFront = () =>
+        {
+            var front = navigator.ActiveWindow;
+            return front is not MainWindow && front is not ControllerWindow && front is not IonTableWindow;
+        };
+        navigator.SetActive(vm.Gamepad.Mode == Gamepad.PadMode.Navigate);
         if (IsVisible) vm.Gamepad.Start(AnyOwnWindowActive);
         else Opened += (_, _) => vm.Gamepad.Start(AnyOwnWindowActive);
         Closed += (_, _) => vm.Gamepad.Shutdown();

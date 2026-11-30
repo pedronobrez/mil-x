@@ -32,18 +32,9 @@ public static class ChartExportFlow
         }
         if (path is null)
         {
-            if (owner is null) return null;
-            var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-            {
-                Title = "Save the figure",
-                SuggestedFileName = SuggestedName(heading, options.Format),
-                DefaultExtension = options.Format,
-                FileTypeChoices = new[]
-                {
-                    new FilePickerFileType(options.Format.ToUpperInvariant()) { Patterns = new[] { "*." + options.Format } },
-                },
-            });
-            path = file?.TryGetLocalPath();
+            if (owner is not Window saveOwner) return null;
+            // through the file dialog service, so a review driven by the game controller gets its in-app browser here too
+            path = await new Services.FileDialogService(saveOwner).SaveFileAsync("Save the figure", SuggestedName(heading, options.Format), options.Format);
         }
         if (string.IsNullOrEmpty(path)) return null;
         return ChartExport.Save(chart, path, options);

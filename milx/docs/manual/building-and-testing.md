@@ -24,6 +24,18 @@ Apple Silicon needs to run it; it is not notarised. The version comes from
 `milx/Directory.Build.props` and is stamped into the application, the bundle and this
 manual's [[versions]] page.
 
+A version under test installs beside the official one without touching it:
+
+```bash
+bash milx/scripts/make-app-bundle.sh --test   # -> milx/dist/MIL-X Test.app
+ditto "milx/dist/MIL-X Test.app" "$HOME/Applications/MIL-X Test.app"
+```
+
+*MIL-X Test* has its own name and bundle identifier, keeps its settings in `~/.config/MIL-X-test`
+(so the official application's recent projects, layout and theme are left alone), and claims no
+document type, so Finder keeps opening `.milx` files and raw data in the official MIL-X. Projects
+are shared files: open a copy when a test version might save over one.
+
 For development without publishing:
 
 ```bash

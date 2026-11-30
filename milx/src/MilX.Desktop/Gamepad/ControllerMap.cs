@@ -31,6 +31,38 @@ public enum GamepadAction
     SaveReview,
     ToggleHaptics,
     TouchpadCommit,
+
+    // ---- navigation mode: the whole interface without mouse or keyboard
+    /// <summary>Held Options: switch between review and navigation.</summary>
+    ToggleMode,
+    /// <summary>D-pad: the arrow key goes to the focused control first; when it does not use it, focus moves.</summary>
+    ArrowUp,
+    ArrowDown,
+    ArrowLeft,
+    ArrowRight,
+    /// <summary>Left stick: focus moves to the nearest control in that direction, whatever has focus.</summary>
+    FocusUp,
+    FocusDown,
+    FocusLeft,
+    FocusRight,
+    FocusNext,
+    FocusPrevious,
+    Activate,
+    Back,
+    Erase,
+    ContextMenu,
+    CommandPalette,
+    PreviousWorkspace,
+    NextWorkspace,
+    PointerClick,
+    PointerShiftClick,
+}
+
+/// <summary>The two ways the controller is read: reviewing features, or driving the whole interface.</summary>
+public enum PadMode
+{
+    Review,
+    Navigate,
 }
 
 /// <summary>One button, alone or with L1 held, and what it does; in English and in Portuguese.</summary>
@@ -77,10 +109,51 @@ public static class ControllerMap
 
         new(PadButton.Create, false, GamepadAction.Undo, "Undo", "Desfazer"),
         new(PadButton.Create, true, GamepadAction.Redo, "Redo", "Refazer"),
-        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map", "Mostrar este mapa"),
+        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map · hold: navigation mode", "Mostrar este mapa · segurar: modo navegação"),
         new(PadButton.Options, true, GamepadAction.SaveReview, "Save review", "Salvar revisão"),
         new(PadButton.Mute, false, GamepadAction.ToggleHaptics, "Vibration on/off", "Vibração liga/desliga"),
         new(PadButton.TouchpadClick, false, GamepadAction.TouchpadCommit, "Set window / keep measurement", "Fixar janela / guardar medida"),
+    };
+
+    /// <summary>
+    /// Navigation mode: the controller as a television remote for the whole application. Focus moves
+    /// between controls, Cross presses what has focus, Circle backs out, and the parts of the
+    /// interface that only a mouse could reach (a chart, a drag) are reached by the touchpad as a
+    /// trackpad. Text fields open an on-screen keyboard; file dialogs become an in-application browser.
+    /// </summary>
+    public static readonly IReadOnlyList<ButtonBinding> NavButtons = new ButtonBinding[]
+    {
+        new(PadButton.Cross, false, GamepadAction.Activate, "Press / open / type into", "Apertar / abrir / digitar"),
+        new(PadButton.Circle, false, GamepadAction.Back, "Back / close", "Voltar / fechar"),
+        new(PadButton.Square, false, GamepadAction.Erase, "Backspace · folder up", "Apagar · pasta acima"),
+        new(PadButton.Square, true, GamepadAction.ContextMenu, "Context menu", "Menu de contexto"),
+        new(PadButton.Triangle, false, GamepadAction.CommandPalette, "Every menu command", "Todos os comandos do menu"),
+
+        new(PadButton.DpadUp, false, GamepadAction.ArrowUp, "↑ in the control, else move focus", "↑ no controle, senão move o foco"),
+        new(PadButton.DpadDown, false, GamepadAction.ArrowDown, "↓ in the control, else move focus", "↓ no controle, senão move o foco"),
+        new(PadButton.DpadLeft, false, GamepadAction.ArrowLeft, "← in the control, else move focus", "← no controle, senão move o foco"),
+        new(PadButton.DpadRight, false, GamepadAction.ArrowRight, "→ in the control, else move focus", "→ no controle, senão move o foco"),
+
+        new(PadButton.L1, false, GamepadAction.PreviousWorkspace, "Previous workspace / tab", "Workspace / aba anterior"),
+        new(PadButton.R1, false, GamepadAction.NextWorkspace, "Next workspace / tab", "Próximo workspace / aba"),
+        new(PadButton.Create, false, GamepadAction.FocusNext, "Next control (Tab)", "Próximo controle (Tab)"),
+        new(PadButton.Create, true, GamepadAction.FocusPrevious, "Previous control", "Controle anterior"),
+        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map · hold: review mode", "Mostrar este mapa · segurar: modo revisão"),
+        new(PadButton.Mute, false, GamepadAction.ToggleHaptics, "Vibration on/off", "Vibração liga/desliga"),
+        new(PadButton.TouchpadClick, false, GamepadAction.PointerClick, "Click at the cursor", "Clique no cursor"),
+        new(PadButton.TouchpadClick, true, GamepadAction.PointerShiftClick, "⇧-click / ⇧-drag at the cursor", "⇧-clique / ⇧-arrastar no cursor"),
+    };
+
+    public static readonly IReadOnlyList<AnalogBinding> NavAnalog = new AnalogBinding[]
+    {
+        new("L1", "Previous workspace · hold: second layer", "Workspace anterior · segurar: segunda camada"),
+        new("LeftStick", "Jump focus to the nearest control", "Salta o foco para o controle mais próximo"),
+        new("RightStick", "Scroll what is under focus", "Rola o que está sob o foco"),
+        new("L2", "Scroll up (pressure = speed)", "Rola para cima (pressão = velocidade)"),
+        new("R2", "Scroll down (pressure = speed)", "Rola para baixo (pressão = velocidade)"),
+        new("Touchpad", "Trackpad: one finger moves the cursor, click clicks, click held and moved drags",
+                        "Trackpad: um dedo move o cursor, clique clica, clique segurado e movido arrasta"),
+        new("LightBar", "White: navigation mode", "Branca: modo navegação"),
     };
 
     public static readonly IReadOnlyList<AnalogBinding> Analog = new AnalogBinding[]
@@ -95,26 +168,30 @@ public static class ControllerMap
         new("LightBar", "Colour = confidence in the annotation (red → green)", "Cor = confiança na anotação (vermelho → verde)"),
     };
 
+    public static IReadOnlyList<ButtonBinding> ButtonsFor(PadMode mode) => mode == PadMode.Navigate ? NavButtons : Buttons;
+    public static IReadOnlyList<AnalogBinding> AnalogFor(PadMode mode) => mode == PadMode.Navigate ? NavAnalog : Analog;
+
     /// <summary>The action of a press, given whether L1 is held. A chord without a binding falls back to the plain press.</summary>
-    public static GamepadAction Resolve(PadButton button, bool l1Held)
+    public static GamepadAction Resolve(PadButton button, bool l1Held, PadMode mode = PadMode.Review)
     {
+        var table = ButtonsFor(mode);
         if (l1Held)
         {
-            foreach (var b in Buttons)
+            foreach (var b in table)
             {
                 if (b.Button == button && b.WithL1) return b.Action;
             }
         }
-        foreach (var b in Buttons)
+        foreach (var b in table)
         {
             if (b.Button == button && !b.WithL1) return b.Action;
         }
         return GamepadAction.None;
     }
 
-    public static ButtonBinding? Find(PadButton button, bool withL1)
+    public static ButtonBinding? Find(PadButton button, bool withL1, PadMode mode = PadMode.Review)
     {
-        foreach (var b in Buttons)
+        foreach (var b in ButtonsFor(mode))
         {
             if (b.Button == button && b.WithL1 == withL1) return b;
         }

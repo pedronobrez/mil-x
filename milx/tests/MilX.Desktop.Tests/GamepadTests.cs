@@ -320,4 +320,129 @@ public class GamepadTests
         Assert.Equal(0.4, pad.Calls[0].Low, 6);
         Assert.Equal(0.3, pad.Calls[0].High, 6);
     }
+
+    // ------------------------------------------------------------------ modes
+
+    private static List<GamepadAction> Hold(InputMapper m, GamepadState state, double seconds)
+    {
+        var all = new List<GamepadAction>();
+        for (var t = 0.0; t < seconds; t += 1 / 60.0) all.AddRange(m.Update(state, 1 / 60.0).Actions);
+        return all;
+    }
+
+    [Fact]
+    public void A_tap_of_Options_shows_the_map_and_a_hold_switches_mode()
+    {
+        var m = new InputMapper();
+        var tap = Hold(m, Press(PadButton.Options), 0.2);
+        tap.AddRange(m.Update(GamepadState.Idle, 0.016).Actions);
+        Assert.Equal(new[] { GamepadAction.ToggleControllerWindow }, tap);
+
+        var hold = Hold(m, Press(PadButton.Options), 1.0);
+        hold.AddRange(m.Update(GamepadState.Idle, 0.016).Actions);
+        Assert.Equal(new[] { GamepadAction.ToggleMode }, hold);
+    }
+
+    [Fact]
+    public void In_navigation_the_face_buttons_drive_the_interface()
+    {
+        var m = new InputMapper { Mode = PadMode.Navigate };
+        Assert.Equal(new[] { GamepadAction.Activate }, m.Update(Press(PadButton.Cross), 0.016).Actions);
+        m.Update(GamepadState.Idle, 0.016);
+        Assert.Equal(new[] { GamepadAction.Back }, m.Update(Press(PadButton.Circle), 0.016).Actions);
+        m.Update(GamepadState.Idle, 0.016);
+        Assert.Equal(new[] { GamepadAction.CommandPalette }, m.Update(Press(PadButton.Triangle), 0.016).Actions);
+    }
+
+    [Fact]
+    public void A_tap_of_L1_alone_is_the_previous_workspace_but_not_when_it_was_a_shift()
+    {
+        var m = new InputMapper { Mode = PadMode.Navigate };
+        m.Update(Press(PadButton.L1), 0.016);
+        Assert.Equal(new[] { GamepadAction.PreviousWorkspace }, m.Update(GamepadState.Idle, 0.016).Actions);
+
+        m.Update(Press(PadButton.L1), 0.016);
+        Assert.Equal(new[] { GamepadAction.ContextMenu }, m.Update(Press(PadButton.L1, PadButton.Square), 0.016).Actions);
+        Assert.Empty(m.Update(GamepadState.Idle, 0.016).Actions);
+    }
+
+    [Fact]
+    public void In_navigation_the_left_stick_hops_focus_and_the_right_one_scrolls()
+    {
+        var m = new InputMapper { Mode = PadMode.Navigate };
+        var f = m.Update(GamepadState.Idle with { LeftX = 1, RightY = 0.9 }, 0.016);
+        Assert.Contains(GamepadAction.FocusRight, f.Actions);
+        Assert.True(f.ScrollY > 0.5);
+        Assert.Equal(0, f.Pan);
+    }
+
+    [Fact]
+    public void Every_navigation_binding_is_labelled_and_unique()
+    {
+        var keys = ControllerMap.NavButtons.Select(b => (b.Button, b.WithL1)).ToList();
+        Assert.Equal(keys.Count, keys.Distinct().Count());
+        foreach (var b in ControllerMap.NavButtons) Assert.False(string.IsNullOrWhiteSpace(b.Pt));
+    }
+
+    // ------------------------------------------------------------------ spatial navigation
+
+    [Fact]
+    public void Focus_moves_to_the_nearest_control_in_the_row_not_the_nearest_overall()
+    {
+        var from = new Box(0, 100, 80, 30);
+        var boxes = new[]
+        {
+            new Box(100, 100, 80, 30),   // same row, to the right
+            new Box(60, 140, 80, 30),    // just below-right: nearer in a straight line, but another row
+            new Box(300, 100, 80, 30),   // same row, further
+        };
+        Assert.Equal(0, SpatialNavigation.Pick(from, boxes, NavDirection.Right));
+        Assert.Equal(1, SpatialNavigation.Pick(from, boxes, NavDirection.Down));
+        Assert.Equal(-1, SpatialNavigation.Pick(from, boxes, NavDirection.Up));
+    }
+
+    [Fact]
+    public void Reading_order_is_rows_then_columns()
+    {
+        var boxes = new[] { new Box(200, 10, 50, 20), new Box(10, 60, 50, 20), new Box(10, 12, 50, 20) };
+        Assert.Equal(new[] { 2, 0, 1 }, SpatialNavigation.ReadingOrder(boxes).ToArray());
+        Assert.Equal(2, SpatialNavigation.First(boxes));
+    }
+
+    // ------------------------------------------------------------------ file browser and keyboard
+
+    [Fact]
+    public void The_browser_lists_folders_and_only_the_files_asked_for()
+    {
+        var root = Directory.CreateTempSubdirectory("milx-browser-").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "batch"));
+            Directory.CreateDirectory(Path.Combine(root, "run01.d"));
+            File.WriteAllText(Path.Combine(root, "a.mzML"), "");
+            File.WriteAllText(Path.Combine(root, "notes.txt"), "");
+            var model = new FileBrowserModel(BrowserPurpose.OpenFiles, new[] { "*.mzML", "*.d" }, root);
+            var entries = model.Entries().Where(e => e.Kind != BrowserEntryKind.Place && e.Kind != BrowserEntryKind.Parent).ToList();
+            Assert.Equal(new[] { "batch", "run01.d", "a.mzML" }, entries.Select(e => e.Name));
+            Assert.True(entries.Single(e => e.Name == "run01.d").Selectable);
+            Assert.False(model.Enter(entries.Single(e => e.Name == "run01.d")));
+            Assert.True(model.Enter(entries.Single(e => e.Name == "batch")));
+            Assert.True(model.Up());
+            Assert.Equal(Path.GetFullPath(root), model.Folder);
+            Assert.Equal(Path.Combine(model.Folder, "review.csv"), model.SavePath("review", "csv"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void The_keyboard_types_at_the_caret_and_erases_before_it()
+    {
+        Assert.Equal(("PC 34:1", 5), TextEditing.Insert("PC :1", 3, "34"));
+        Assert.Equal(("ab", 1), TextEditing.Insert("b", 0, "a"));
+        Assert.Equal(("ac", 1), TextEditing.Backspace("abc", 2));
+        Assert.Equal(("abc", 0), TextEditing.Backspace("abc", 0));
+    }
 }

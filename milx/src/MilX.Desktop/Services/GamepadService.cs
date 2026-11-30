@@ -43,6 +43,18 @@ public sealed class GamepadService : IDisposable
 
     public bool IsRunning => _timer.IsEnabled;
 
+    /// <summary>Which table the buttons are read with: review or navigation.</summary>
+    public PadMode Mode
+    {
+        get => _mapper.Mode;
+        set
+        {
+            if (_mapper.Mode == value) return;
+            _mapper.Mode = value;
+            _mapper.Reset(State);
+        }
+    }
+
     public void Start()
     {
         if (Device.Unavailable is not null || _timer.IsEnabled) return;

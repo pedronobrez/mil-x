@@ -2,7 +2,7 @@
 title: Reviewing with a game controller
 section: Reviewing
 order: 26
-summary: A DualSense (or any SDL game controller) as a review instrument — the button map, the light bar coloured by confidence, the vibration, and the two touchpad gestures.
+summary: A DualSense (or any SDL game controller) as a review instrument and as a way to drive the whole application — the two button maps, the light bar coloured by confidence, the vibration, the touchpad gestures, the on-screen keyboard and file browser.
 ---
 
 # Reviewing with a game controller
@@ -14,9 +14,10 @@ reports back through its light bar and its vibration. MIL-X reads a PlayStation 
 full — touchpad and both motors included — and any other controller SDL knows by the same button
 positions.
 
-The controller acts where the keyboard's review keys act: in the Analytics workspace, or with the
-ion table in its own window (see [[review-tags]]). It is ignored while another application is in
-front, so a controller left on the desk does not review anything behind a browser.
+In review mode the controller acts where the keyboard's review keys act: in the Analytics
+workspace, or with the ion table in its own window (see [[review-tags]]). In navigation mode it
+drives everything else. It is ignored while another application is in front, so a controller left
+on the desk does nothing behind a browser.
 
 ## Connecting it
 
@@ -47,7 +48,7 @@ cannot describe a layout the controller does not have. It follows the manual's l
 | R1 | Next evidence tab | Previous evidence tab |
 | L3 / R3 | Reset the retention view / zoom to the peaks | |
 | Create | Undo | Redo |
-| Options | Show the map | Save review |
+| Options | Show the map (hold: navigation mode) | Save review |
 | Mute | Vibration on and off | |
 | Touchpad click | Set the window / keep the measurement | |
 
@@ -62,6 +63,50 @@ The analogue controls:
 - **Right stick** — up and down step through the features, faster the further it is pushed; left
   and right move the sample in focus.
 - **L2 / R2** — zoom out and in; the pressure is the speed.
+
+
+## Two modes: review and navigation
+
+The controller has two layouts. **Review mode** is the one above: a feature-by-feature pass through
+the ion table. **Navigation mode** drives the whole application — every workspace, every dialog,
+every field — with no mouse and no keyboard. Hold **Options** for a moment to switch; a tap of it
+still shows the map, which always draws the layout in use. MIL-X also switches by itself: entering
+the Analytics workspace with a result loaded starts review mode, leaving it starts navigation, and
+any dialog in front is always navigated. The light bar is white in navigation mode.
+
+| Control | Navigation mode |
+| --- | --- |
+| D-pad | the arrow goes to the control that uses it (a list, a table, a menu, a drop-down, a slider); anywhere else focus moves to the nearest control that way |
+| Left stick | always moves focus to the nearest control, which is how one leaves a list |
+| ✕ Cross | presses what has focus: a button, a check box, a tab, a list entry; opens a drop-down; on a text field, opens the on-screen keyboard |
+| ○ Circle | back: closes a drop-down, a menu, a dialog, a magnified panel |
+| □ Square | backspace in a text field, folder up in the file browser; **L1 + □** opens the context menu of what has focus (or of what is under the cursor) |
+| △ Triangle | every command of the menu bar in one list |
+| L1 / R1 | previous / next workspace; in a dialog, its tabs. L1 tapped alone; held, it is the second layer |
+| Create | next control in reading order; **L1 + Create** the previous one |
+| Right stick, L2 / R2 | scroll what is under focus (or under the cursor) |
+| Touchpad | a trackpad: one finger moves a cursor, a click clicks, a click held and moved drags; **L1 + click** is a ⇧-click, so a ⇧-drag across a peak panel draws an integration window as with the mouse |
+
+Focus is shown by a thick blue frame. Where it goes is decided by geometry, as on a television:
+among the controls on screen in the direction pressed, the nearest along that direction, with
+sideways distance counting double so a move stays in its row or column.
+
+**Typing.** Cross on a text field opens a keyboard of buttons, with the Portuguese accents: the
+D-pad moves between keys, Cross types, Square erases, Circle cancels (the text goes back to what it
+was), *Done* keeps it, *↵ Enter* keeps it and presses Enter in the field, for a filter or a search.
+
+**Files.** macOS's own open and save panels live outside the application, where a controller cannot
+reach. While the controller has been used in the last twenty seconds, MIL-X answers every file
+dialog with its own browser instead: Cross walks into a folder or chooses a file (or marks it, when
+several may be chosen), Square goes up, the places — Home, Desktop, Documents, Downloads, Volumes —
+are at the end of the list, and a data folder such as an Agilent `.d` is chosen as a file. A save
+asks for its name through the keyboard. With the mouse, the usual panels come back.
+
+**Menus.** The menu bar is built for a pointer; Triangle lists all its commands instead, each with
+its path, the ones unavailable at the moment shown and skipped, the recent projects included.
+
+What navigation mode does not reach: the macOS menu bar at the top of the screen and other
+applications. Everything inside MIL-X's windows is reachable.
 
 ## The light bar: confidence, not the verdict
 

@@ -42,12 +42,35 @@ public sealed partial class GamepadViewModel : ViewModelBase
         _enabled = settings.Current.GamepadEnabled;
         Analytics.PropertyChanged += OnAnalyticsChanged;
         OnAnalyticsChanged(this, new PropertyChangedEventArgs(nameof(AnalyticsViewModel.EvidenceTab)));
+        // entering the review with a result to review switches to review mode; leaving it, to navigation
+        main.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(MainWindowViewModel.SelectedWorkspace)) Mode = SuitedMode();
+        };
+        Mode = SuitedMode();
+        OnModeChanged(Mode);
+        Services.FileDialogService.PreferInApp = () => RecentlyUsed;
     }
 
     private AnalyticsViewModel Analytics => _main.Analytics;
 
     /// <summary>Set by the main window: opens or brings forward the controller window, or closes it.</summary>
     public Action? ToggleWindow { get; set; }
+
+    /// <summary>Set by the main window: the interface side of navigation mode.</summary>
+    public IUiNavigator? Navigator { get; set; }
+
+    /// <summary>
+    /// Set by the main window: true while a window other than the main one, the ion table's and the
+    /// controller's is in front — a dialog, the keyboard, the file browser — where only navigation makes sense.
+    /// </summary>
+    public Func<bool> DialogInFront { get; set; } = () => false;
+
+    private long _lastInputTicks;
+    private PadMode _lastEffective = PadMode.Navigate;
+
+    /// <summary>True when the controller was used in the last 20 seconds: dialogs then open in the in-application browser.</summary>
+    public bool RecentlyUsed => _service is not null && IsConnected && Environment.TickCount64 - _lastInputTicks < 20_000;
 
     /// <summary>"pt" or "en", from the manual's language setting: the map is labelled in it.</summary>
     public string Language => _settings.Current.HelpLanguage == "pt" ? "pt" : "en";
@@ -74,6 +97,10 @@ public sealed partial class GamepadViewModel : ViewModelBase
     [ObservableProperty] private int _rulerA = -1;
     [ObservableProperty] private int _rulerB = -1;
 
+    /// <summary>Review (the feature-by-feature pass) or navigation (the whole interface).</summary>
+    [ObservableProperty] private PadMode _mode = PadMode.Navigate;
+    [ObservableProperty] private string _modeText = string.Empty;
+
     /// <summary>True while the controller window is open; the 60 Hz picture is only published then.</summary>
     public bool WindowOpen { get; set; }
 
@@ -99,6 +126,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
         _service = new GamepadService(device) { IsApplicationActive = isApplicationActive };
         _service.Haptics.Enabled = HapticsEnabled;
         _service.Haptics.Strength = HapticStrength;
+        _service.Mode = Mode;
         _service.Frame += OnFrame;
         _service.ConnectionChanged += OnConnectionChanged;
         Status = $"Waiting for a controller (SDL {device.Version}). Connect a DualSense by USB-C or Bluetooth.";
@@ -173,12 +201,46 @@ public sealed partial class GamepadViewModel : ViewModelBase
 
     private bool ReviewOnScreen => _main.SelectedWorkspace == 1 || Analytics.IonTableDetached;
 
+    private PadMode SuitedMode() => _main.SelectedWorkspace == 1 && Analytics.HasResults ? PadMode.Review : PadMode.Navigate;
+
+    partial void OnModeChanged(PadMode value)
+    {
+        if (_service is not null) _service.Mode = value;
+        Navigator?.SetActive(value == PadMode.Navigate);
+        ModeText = value == PadMode.Review
+            ? (Language == "pt" ? "Modo revisão" : "Review mode")
+            : (Language == "pt" ? "Modo navegação" : "Navigation mode");
+        UpdateConfidence();
+    }
+
+    /// <summary>The mode the frame is read in: a dialog in front always means navigation.</summary>
+    private PadMode EffectiveMode => DialogInFront() ? PadMode.Navigate : Mode;
+
     private void OnFrame(MappedFrame frame, double dt)
     {
         if (WindowOpen) State = _service?.State ?? GamepadState.Idle;
+        var raw = _service?.State ?? GamepadState.Idle;
+        if (raw.Buttons != 0 || frame.Actions.Count > 0 || raw.FingerCount > 0 || Math.Abs(raw.LeftX) + Math.Abs(raw.LeftY) + Math.Abs(raw.RightX) + Math.Abs(raw.RightY) > 0.3)
+            _lastInputTicks = Environment.TickCount64;
+
+        // the service reads with the mode's table; a dialog in front switches it for as long as it is there
+        var effective = EffectiveMode;
+        if (_service is not null && _service.Mode != effective) _service.Mode = effective;
+        if (effective != _lastEffective)
+        {
+            _lastEffective = effective;
+            Navigator?.SetActive(effective == PadMode.Navigate);
+        }
+
+        if (effective == PadMode.Navigate)
+        {
+            NavigateFrame(frame, raw, dt);
+            return;
+        }
 
         foreach (var action in frame.Actions)
         {
+            if (action == GamepadAction.ToggleMode) { Mode = PadMode.Navigate; Play(HapticPatterns.Commit); LastAction = ModeText; continue; }
             if (action == GamepadAction.ToggleControllerWindow) { ToggleWindow?.Invoke(); continue; }
             if (action == GamepadAction.ToggleHaptics)
             {
@@ -288,7 +350,11 @@ public sealed partial class GamepadViewModel : ViewModelBase
 
     private void OnAnalyticsChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(AnalyticsViewModel.SelectedRow))
+        if (e.PropertyName == nameof(AnalyticsViewModel.HasResults))
+        {
+            Mode = SuitedMode();
+        }
+        else if (e.PropertyName == nameof(AnalyticsViewModel.SelectedRow))
         {
             UpdateConfidence();
             if (_padNavigating && Analytics.SelectedRow is not null)
@@ -310,23 +376,74 @@ public sealed partial class GamepadViewModel : ViewModelBase
     /// <summary>Recolours the light bar for the selected feature.</summary>
     private void UpdateConfidence()
     {
+        if (Mode == PadMode.Navigate)
+        {
+            LightColor = Color.FromRgb(225, 230, 245);
+            _service?.Device.SetLightBar(200, 205, 230);
+        }
         var c = Analytics.SelectedConfidence();
         if (c is null)
         {
             Confidence = double.NaN;
             ConfidenceText = Language == "pt" ? "Nenhuma feature selecionada." : "No feature selected.";
             ConfidenceFactors = string.Empty;
-            LightColor = Color.FromRgb(70, 70, 80);
-            _service?.Device.SetLightBar(20, 20, 30);
+            if (Mode == PadMode.Review)
+            {
+                LightColor = Color.FromRgb(70, 70, 80);
+                _service?.Device.SetLightBar(20, 20, 30);
+            }
             return;
         }
         Confidence = c.Value;
         var band = Language == "pt" ? c.Band switch { "high" => "alta", "medium" => "média", _ => "baixa" } : c.Band;
         ConfidenceText = (Language == "pt" ? "Confiança " : "Confidence ") + $"{c.Value.ToString("0.00", CultureInfo.InvariantCulture)} ({band})";
         ConfidenceFactors = string.Join("\n", c.Factors.Select(f => $"{f.Name} {f.Value.ToString("0.00", CultureInfo.InvariantCulture)} — {f.Note}"));
+        if (Mode == PadMode.Navigate) return;
         var (r, g, b) = ConfidenceIndex.Colour(c.Value);
         LightColor = Color.FromRgb(r, g, b);
         _service?.Device.SetLightBar(r, g, b);
+    }
+
+    // ------------------------------------------------------------------ navigation mode
+
+    private void NavigateFrame(MappedFrame frame, GamepadState raw, double dt)
+    {
+        foreach (var action in frame.Actions)
+        {
+            switch (action)
+            {
+                case GamepadAction.ToggleMode:
+                    if (DialogInFront()) { Play(HapticPatterns.Refused); continue; }
+                    Mode = Analytics.HasResults ? PadMode.Review : PadMode.Navigate;
+                    if (Mode == PadMode.Review && _main.SelectedWorkspace != 1) _main.SelectedWorkspace = 1;
+                    Play(Mode == PadMode.Review ? HapticPatterns.Commit : HapticPatterns.Refused);
+                    LastAction = Mode == PadMode.Review ? ModeText : (Language == "pt" ? "Sem resultado para revisar." : "No result to review.");
+                    continue;
+                case GamepadAction.ToggleControllerWindow:
+                    ToggleWindow?.Invoke();
+                    continue;
+                case GamepadAction.ToggleHaptics:
+                    HapticsEnabled = !HapticsEnabled;
+                    LastAction = HapticsEnabled ? "Vibration on" : "Vibration off";
+                    if (HapticsEnabled) Play(HapticPatterns.Commit);
+                    continue;
+                case GamepadAction.PointerClick:
+                case GamepadAction.PointerShiftClick:
+                    continue;   // the touchpad click is read from the raw state, which a drag needs
+            }
+            var label = ControllerMap.NavButtons.FirstOrDefault(b => b.Action == action);
+            if (label is not null) LastAction = Language == "pt" ? label.Pt : label.En;
+            var outcome = Navigator?.Do(action) ?? NavOutcome.Nothing;
+            Play(outcome switch
+            {
+                NavOutcome.Moved => HapticPatterns.Detent,
+                NavOutcome.Activated => HapticPatterns.Confirm,
+                NavOutcome.Opened => HapticPatterns.Tag,
+                _ => HapticPatterns.Refused,
+            });
+        }
+        if (frame.ScrollX != 0 || frame.ScrollY != 0) Navigator?.Scroll(frame.ScrollX, frame.ScrollY, dt);
+        Navigator?.Pointer(raw, dt);
     }
 
     // ------------------------------------------------------------------ touchpad

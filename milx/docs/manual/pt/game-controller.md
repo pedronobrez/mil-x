@@ -2,7 +2,7 @@
 title: Revisando com um controle de videogame
 section: Reviewing
 order: 26
-summary: Um DualSense (ou qualquer controle que o SDL conheça) como instrumento de revisão — o mapa de botões, a barra de luz pela confiança, a vibração e os dois gestos do touchpad.
+summary: Um DualSense (ou qualquer controle que o SDL conheça) como instrumento de revisão e para conduzir a aplicação inteira — os dois mapas de botões, a barra de luz pela confiança, a vibração, os gestos do touchpad, o teclado na tela e o navegador de arquivos.
 ---
 
 # Revisando com um controle de videogame
@@ -14,9 +14,10 @@ próprio controle devolve informação pela barra de luz e pela vibração. O MI
 de PlayStation por inteiro — touchpad e os dois motores incluídos — e qualquer outro controle que
 o SDL conheça, pelas mesmas posições de botão.
 
-O controle age onde as teclas de revisão agem: no workspace Analytics, ou com a tabela de íons na
-sua própria janela (veja [[review-tags]]). Ele é ignorado enquanto outra aplicação está à frente,
-para que um controle esquecido na mesa não revise nada por trás de um navegador.
+No modo revisão o controle age onde as teclas de revisão agem: no workspace Analytics, ou com a
+tabela de íons na sua própria janela (veja [[review-tags]]). No modo navegação ele conduz todo o
+resto. Ele é ignorado enquanto outra aplicação está à frente, para que um controle esquecido na mesa
+não faça nada por trás de um navegador.
 
 ## Conectando
 
@@ -47,7 +48,7 @@ descrever um mapa que o controle não tem. Ele segue o idioma do manual.
 | R1 | Próxima aba de evidência | Aba de evidência anterior |
 | L3 / R3 | Restaurar a vista de RT / zoom nos picos | |
 | Create | Desfazer | Refazer |
-| Options | Mostrar o mapa | Salvar revisão |
+| Options | Mostrar o mapa (segurar: modo navegação) | Salvar revisão |
 | Mute | Vibração liga e desliga | |
 | Clique do touchpad | Fixar a janela / guardar a medida | |
 
@@ -62,6 +63,52 @@ Os controles analógicos:
 - **Analógico direito** — cima e baixo percorrem as features, mais rápido quanto mais empurrado;
   esquerda e direita mudam a amostra em foco.
 - **L2 / R2** — zoom out e in; a pressão é a velocidade.
+
+
+## Dois modos: revisão e navegação
+
+O controle tem dois mapas. O **modo revisão** é o de cima: uma passada feature a feature pela tabela
+de íons. O **modo navegação** conduz a aplicação inteira — todo workspace, todo diálogo, todo campo
+— sem mouse e sem teclado. Segure **Options** por um instante para trocar; um toque nele continua
+mostrando o mapa, que sempre desenha o mapa em uso. O MIL-X também troca sozinho: entrar no
+workspace Analytics com um resultado carregado inicia o modo revisão, sair dele inicia a navegação,
+e qualquer diálogo à frente é sempre navegado. A barra de luz fica branca no modo navegação.
+
+| Controle | Modo navegação |
+| --- | --- |
+| Direcional | a seta vai para o controle que a usa (uma lista, uma tabela, um menu, um drop-down, um slider); em qualquer outro lugar o foco vai para o controle mais próximo naquela direção |
+| Analógico esquerdo | sempre move o foco para o controle mais próximo, que é como se sai de uma lista |
+| ✕ Xis | aperta o que tem o foco: um botão, uma caixa de seleção, uma aba, um item de lista; abre um drop-down; num campo de texto, abre o teclado na tela |
+| ○ Círculo | voltar: fecha um drop-down, um menu, um diálogo, um painel ampliado |
+| □ Quadrado | apaga num campo de texto, sobe uma pasta no navegador de arquivos; **L1 + □** abre o menu de contexto do que tem o foco (ou do que está sob o cursor) |
+| △ Triângulo | todos os comandos da barra de menus numa lista |
+| L1 / R1 | workspace anterior / seguinte; num diálogo, as suas abas. L1 tocado sozinho; segurado, é a segunda camada |
+| Create | próximo controle na ordem de leitura; **L1 + Create** o anterior |
+| Analógico direito, L2 / R2 | rolam o que está sob o foco (ou sob o cursor) |
+| Touchpad | um trackpad: um dedo move um cursor, um clique clica, um clique segurado e movido arrasta; **L1 + clique** é um ⇧-clique, então um ⇧-arrastar num painel de pico desenha uma janela de integração como com o mouse |
+
+O foco aparece como uma moldura azul grossa. Para onde ele vai é decidido pela geometria, como numa
+televisão: entre os controles na tela na direção apertada, o mais próximo ao longo dela, com a
+distância lateral contando em dobro para que o movimento fique na sua linha ou coluna.
+
+**Digitar.** Xis num campo de texto abre um teclado de botões, com os acentos do português: o
+direcional move entre as teclas, Xis digita, Quadrado apaga, Círculo cancela (o texto volta ao que
+era), *Done* o mantém, *↵ Enter* o mantém e aperta Enter no campo, para um filtro ou uma busca.
+
+**Arquivos.** Os painéis de abrir e salvar do próprio macOS vivem fora da aplicação, onde um
+controle não chega. Enquanto o controle tiver sido usado nos últimos vinte segundos, o MIL-X
+responde a todo diálogo de arquivo com o seu próprio navegador: Xis entra numa pasta ou escolhe um
+arquivo (ou o marca, quando vários podem ser escolhidos), Quadrado sobe, os lugares — Home, Desktop,
+Documents, Downloads, Volumes — estão no fim da lista, e uma pasta de dados como um `.d` da Agilent é
+escolhida como arquivo. Um salvamento pede o nome pelo teclado. Com o mouse, os painéis de sempre
+voltam.
+
+**Menus.** A barra de menus é feita para um ponteiro; Triângulo lista todos os seus comandos, cada
+um com o seu caminho, os indisponíveis no momento mostrados e pulados, os projetos recentes
+incluídos.
+
+O que o modo navegação não alcança: a barra de menus do macOS no topo da tela e outras aplicações.
+Tudo dentro das janelas do MIL-X é alcançável.
 
 ## A barra de luz: confiança, não veredito
 

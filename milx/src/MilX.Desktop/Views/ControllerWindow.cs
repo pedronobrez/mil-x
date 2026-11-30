@@ -52,7 +52,9 @@ public sealed class ControllerWindow : Window
         strength.Bind(Slider.ValueProperty, new Binding(nameof(GamepadViewModel.HapticStrength)) { Mode = BindingMode.TwoWay });
         var test = new Button { Content = pt ? "Testar vibração" : "Test vibration" };
         test.Bind(Button.CommandProperty, new Binding(nameof(GamepadViewModel.TestVibrationCommand)));
-        var switches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { enabled, haptics, strength, test } };
+        var mode = new TextBlock { FontWeight = FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center };
+        mode.Bind(TextBlock.TextProperty, new Binding(nameof(GamepadViewModel.ModeText)));
+        var switches = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, Children = { mode, enabled, haptics, strength, test } };
         var header = new StackPanel { Spacing = 4, Margin = new Thickness(18, 14, 18, 6), Children = { status, device, switches } };
 
         // ---- the controller
@@ -61,6 +63,7 @@ public sealed class ControllerWindow : Window
         diagram.Bind(DualSenseDiagram.LightColorProperty, new Binding(nameof(GamepadViewModel.LightColor)));
         diagram.Bind(DualSenseDiagram.TouchModeProperty, new Binding(nameof(GamepadViewModel.TouchModeText)));
         diagram.Bind(DualSenseDiagram.ConnectedProperty, new Binding(nameof(GamepadViewModel.IsConnected)));
+        diagram.Bind(DualSenseDiagram.ModeProperty, new Binding(nameof(GamepadViewModel.Mode)));
 
         // ---- confidence read-out
         _swatch = new Border { Width = 22, Height = 22, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Top };

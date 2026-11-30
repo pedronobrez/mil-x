@@ -22,6 +22,10 @@ public sealed class MappedFrame
     public bool TwoFingersEnded { get; set; }
 
     public bool L1Held { get; set; }
+
+    /// <summary>Navigation mode: scroll velocity, −1…1 on each axis (right stick, and the triggers vertically).</summary>
+    public double ScrollX { get; set; }
+    public double ScrollY { get; set; }
 }
 
 /// <summary>
@@ -37,6 +41,15 @@ public sealed class InputMapper
 
     private GamepadState _last = GamepadState.Idle;
     private readonly Dictionary<string, double> _repeatTimers = new();
+    private double _optionsHeld = -1;
+    private bool _optionsLongFired;
+    private bool _l1UsedAsShift;
+
+    /// <summary>How long Options is held to switch mode, in seconds.</summary>
+    public const double LongPress = 0.6;
+
+    /// <summary>Which table the buttons are read with.</summary>
+    public PadMode Mode { get; set; } = PadMode.Review;
 
     /// <summary>First repeat after a held D-pad press, then the steady rate.</summary>
     public double DpadFirstRepeat { get; init; } = 0.40;
@@ -46,14 +59,16 @@ public sealed class InputMapper
     {
         var frame = new MappedFrame { L1Held = state.IsDown(PadButton.L1) };
 
+        var nav = Mode == PadMode.Navigate;
         foreach (var button in Enum.GetValues<PadButton>())
         {
-            if (button == PadButton.L1 || button == PadButton.PS) continue;
+            if (button == PadButton.L1 || button == PadButton.PS || button == PadButton.Options) continue;
             var now = state.IsDown(button);
             var before = _last.IsDown(button);
             if (now && !before)
             {
-                var action = ControllerMap.Resolve(button, frame.L1Held);
+                if (frame.L1Held) _l1UsedAsShift = true;
+                var action = ControllerMap.Resolve(button, frame.L1Held, Mode);
                 if (action != GamepadAction.None) frame.Actions.Add(action);
                 if (IsDpad(button)) _repeatTimers["dpad" + (int)button] = DpadFirstRepeat;
             }
@@ -63,12 +78,66 @@ public sealed class InputMapper
                 var t = (_repeatTimers.TryGetValue(key, out var v) ? v : DpadFirstRepeat) - dt;
                 if (t <= 0)
                 {
-                    var action = ControllerMap.Resolve(button, false);
+                    var action = ControllerMap.Resolve(button, false, Mode);
                     if (Repeats(action)) frame.Actions.Add(action);
                     t += DpadRepeat;
                 }
                 _repeatTimers[key] = t;
             }
+        }
+
+        // L1: a shift key in both modes; in navigation, a tap of it alone is "previous workspace"
+        var l1Now = state.IsDown(PadButton.L1);
+        var l1Before = _last.IsDown(PadButton.L1);
+        if (l1Now && !l1Before) _l1UsedAsShift = false;
+        if (!l1Now && l1Before && nav && !_l1UsedAsShift) frame.Actions.Add(GamepadAction.PreviousWorkspace);
+
+        // Options: a tap shows the map, a hold switches mode, L1 + Options is the chord of the table
+        var optNow = state.IsDown(PadButton.Options);
+        var optBefore = _last.IsDown(PadButton.Options);
+        if (optNow && !optBefore)
+        {
+            if (frame.L1Held)
+            {
+                _l1UsedAsShift = true;
+                var chord = ControllerMap.Resolve(PadButton.Options, true, Mode);
+                if (chord != GamepadAction.None && chord != ControllerMap.Resolve(PadButton.Options, false, Mode)) frame.Actions.Add(chord);
+                _optionsHeld = -1;
+            }
+            else
+            {
+                _optionsHeld = 0;
+                _optionsLongFired = false;
+            }
+        }
+        else if (optNow && _optionsHeld >= 0)
+        {
+            _optionsHeld += dt;
+            if (!_optionsLongFired && _optionsHeld >= LongPress)
+            {
+                _optionsLongFired = true;
+                frame.Actions.Add(GamepadAction.ToggleMode);
+            }
+        }
+        else if (!optNow && optBefore)
+        {
+            if (_optionsHeld >= 0 && !_optionsLongFired) frame.Actions.Add(ControllerMap.Resolve(PadButton.Options, false, Mode));
+            _optionsHeld = -1;
+        }
+
+        if (nav)
+        {
+            // left stick: hop focus; right stick and triggers: scroll
+            StickSteps(frame, "ly", Shape(state.LeftY), dt, GamepadAction.FocusDown, GamepadAction.FocusUp);
+            StickSteps(frame, "lx", Shape(state.LeftX), dt, GamepadAction.FocusRight, GamepadAction.FocusLeft);
+            var rx = Shape(state.RightX);
+            var ry = Shape(state.RightY);
+            frame.ScrollX = rx * Math.Abs(rx);
+            frame.ScrollY = Math.Clamp(ry * Math.Abs(ry) + Trigger(state.R2) - Trigger(state.L2), -1, 1);
+            frame.Finger1 = state.Finger1;
+            frame.Finger2 = state.Finger2;
+            _last = state;
+            return frame;
         }
 
         // the right stick browses: up and down step through features, left and right through samples
@@ -97,6 +166,8 @@ public sealed class InputMapper
     {
         _last = current;
         _repeatTimers.Clear();
+        _optionsHeld = -1;
+        _l1UsedAsShift = true;   // an L1 already held does not count as a tap when released
     }
 
     /// <summary>
@@ -139,5 +210,6 @@ public sealed class InputMapper
 
     private static bool IsDpad(PadButton b) => b is PadButton.DpadUp or PadButton.DpadDown or PadButton.DpadLeft or PadButton.DpadRight;
 
-    private static bool Repeats(GamepadAction a) => a is GamepadAction.NextFeature or GamepadAction.PreviousFeature or GamepadAction.NextUnreviewed;
+    private static bool Repeats(GamepadAction a) => a is GamepadAction.NextFeature or GamepadAction.PreviousFeature or GamepadAction.NextUnreviewed
+        or GamepadAction.ArrowUp or GamepadAction.ArrowDown or GamepadAction.ArrowLeft or GamepadAction.ArrowRight;
 }

@@ -27,10 +27,12 @@ public sealed class DualSenseDiagram : Control
         AvaloniaProperty.Register<DualSenseDiagram, string>(nameof(TouchMode), string.Empty);
     public static readonly StyledProperty<bool> ConnectedProperty =
         AvaloniaProperty.Register<DualSenseDiagram, bool>(nameof(Connected));
+    public static readonly StyledProperty<PadMode> ModeProperty =
+        AvaloniaProperty.Register<DualSenseDiagram, PadMode>(nameof(Mode), PadMode.Review);
 
     static DualSenseDiagram()
     {
-        AffectsRender<DualSenseDiagram>(StateProperty, LightColorProperty, LabelLanguageProperty, TouchModeProperty, ConnectedProperty);
+        AffectsRender<DualSenseDiagram>(StateProperty, LightColorProperty, LabelLanguageProperty, TouchModeProperty, ConnectedProperty, ModeProperty);
     }
 
     public GamepadState State { get => GetValue(StateProperty); set => SetValue(StateProperty, value); }
@@ -39,6 +41,8 @@ public sealed class DualSenseDiagram : Control
     public string LabelLanguage { get => GetValue(LabelLanguageProperty); set => SetValue(LabelLanguageProperty, value); }
     public string TouchMode { get => GetValue(TouchModeProperty); set => SetValue(TouchModeProperty, value); }
     public bool Connected { get => GetValue(ConnectedProperty); set => SetValue(ConnectedProperty, value); }
+    /// <summary>Which layout the labels describe.</summary>
+    public PadMode Mode { get => GetValue(ModeProperty); set => SetValue(ModeProperty, value); }
 
     // the drawing is laid out on a fixed 1400 × 780 board and scaled to fit
     private const double BoardWidth = 1400;
@@ -166,7 +170,7 @@ public sealed class DualSenseDiagram : Control
             var b = new Point(Touchpad.X + State.Finger2.X * Touchpad.Width, Touchpad.Bottom - 8);
             ctx.DrawLine(new Pen(B(Accent), 2), a, b);
         }
-        if (!string.IsNullOrEmpty(TouchMode)) Label(ctx, TouchMode, new Point(Touchpad.Center.X, Touchpad.Top + 16), 10.5, Muted, false, Touchpad.Width - 12);
+        if (Mode == PadMode.Review && !string.IsNullOrEmpty(TouchMode)) Label(ctx, TouchMode, new Point(Touchpad.Center.X, Touchpad.Top + 16), 10.5, Muted, false, Touchpad.Width - 12);
 
         // D-pad
         var arms = new (PadButton Button, double Dx, double Dy)[] { (PadButton.DpadUp, 0, -1), (PadButton.DpadDown, 0, 1), (PadButton.DpadLeft, -1, 0), (PadButton.DpadRight, 1, 0) };
@@ -221,13 +225,13 @@ public sealed class DualSenseDiagram : Control
 
     private string Text(PadButton button, bool layer)
     {
-        var b = ControllerMap.Find(button, layer);
+        var b = ControllerMap.Find(button, layer, Mode);
         return b is null ? string.Empty : Pt ? b.Pt : b.En;
     }
 
     private string Analog(string control)
     {
-        var a = ControllerMap.Analog.FirstOrDefault(x => x.Control == control);
+        var a = ControllerMap.AnalogFor(Mode).FirstOrDefault(x => x.Control == control);
         return a is null ? string.Empty : Pt ? a.Pt : a.En;
     }
 
@@ -272,8 +276,16 @@ public sealed class DualSenseDiagram : Control
         Column(ctx, left, 10, 315, rightAligned: true, l1);
         Column(ctx, right, 1078, 312, rightAligned: false, l1);
 
+        // which layout this is, top left, where a game puts it
+        var modeName = Mode == PadMode.Review ? (Pt ? "MODO REVISÃO" : "REVIEW MODE") : (Pt ? "MODO NAVEGAÇÃO" : "NAVIGATION MODE");
+        var other = Pt ? "segure Options para trocar" : "hold Options to switch";
+        ctx.DrawText(Make(modeName, 16, Accent, FontWeight.Bold, 300), new Point(14, 10));
+        ctx.DrawText(Make(other, 11.5, Muted, FontWeight.Normal, 300), new Point(14, 32));
+
         // the touchpad above, the light bar and the PS note below
         var touch = Analog("Touchpad") + "\n" + (Pt ? "Clique: " : "Click: ") + Text(PadButton.TouchpadClick, false);
+        var touchLayer = Text(PadButton.TouchpadClick, true);
+        if (touchLayer.Length > 0) touch += "  ·  L1 + " + (Pt ? "clique: " : "click: ") + touchLayer;
         var tft = Make(touch, 13, Down(PadButton.TouchpadClick) || State.FingerCount > 0 ? Accent : Ink, FontWeight.Normal, 640);
         var tpos = new Point(BoardWidth / 2 - tft.Width / 2, 14);
         ctx.DrawText(tft, tpos);

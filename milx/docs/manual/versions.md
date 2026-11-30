@@ -19,7 +19,11 @@ verdict on the face buttons with L1 as a shift for the softer tags, the retentio
 sticks and triggers, a light bar coloured by a triage index of the annotation's confidence,
 vibration patterns for arrival, verdicts, edges and the end of the list, two fingers on the
 touchpad to draw an integration window or to measure Δm/z between two peaks, and a live map of the
-buttons in its own window. See [[game-controller]].
+buttons in its own window. A navigation mode drives the rest of the application with the same
+controller — focus moved by geometry, an on-screen keyboard, an in-application file browser in
+place of the macOS panels, the menu commands in one list, the touchpad as a trackpad — and
+`make-app-bundle.sh --test` builds a *MIL-X Test* that installs beside the official application.
+See [[game-controller]].
 
 **The command line MIL-X shares with MIL-Q.** `milx` implements the suite's contract
 (`docs/CLI-CONTRACT.md`, `mil-cli/1`, byte-identical in both repositories): `selftest`, `info`,

@@ -15,6 +15,15 @@ public sealed class FileDialogService : IFileDialogService
 {
     private readonly Window _owner;
 
+    /// <summary>
+    /// Asked before every dialog: true while the application is being driven by the game controller,
+    /// whose input cannot reach macOS's own open and save panels. The in-application browser answers
+    /// instead (<see cref="Views.GamepadFileBrowser"/>). Set by the controller's view model.
+    /// </summary>
+    public static Func<bool>? PreferInApp { get; set; }
+
+    private bool InApp => PreferInApp?.Invoke() == true;
+
     public FileDialogService(Window owner)
     {
         _owner = owner;
@@ -38,6 +47,7 @@ public sealed class FileDialogService : IFileDialogService
 
     public async Task<IReadOnlyList<string>> PickFilesAsync(string title, IReadOnlyList<string> patterns, bool allowMultiple, string? startFolder = null)
     {
+        if (InApp) return await Views.GamepadFileBrowser.PickFilesAsync(_owner, title, patterns, allowMultiple, startFolder);
         var files = await _owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
             Title = title,
@@ -54,6 +64,7 @@ public sealed class FileDialogService : IFileDialogService
 
     public async Task<string?> PickFolderAsync(string title, string? startFolder = null)
     {
+        if (InApp) return await Views.GamepadFileBrowser.PickFolderAsync(_owner, title, startFolder);
         var folders = await _owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = title,
@@ -65,6 +76,7 @@ public sealed class FileDialogService : IFileDialogService
 
     public async Task<string?> SaveFileAsync(string title, string suggestedName, string extension, string? startFolder = null)
     {
+        if (InApp) return await Views.GamepadFileBrowser.SaveFileAsync(_owner, title, suggestedName, extension, startFolder);
         var file = await _owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = title,
