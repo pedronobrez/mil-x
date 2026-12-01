@@ -219,6 +219,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
             ? (Language == "pt" ? "Modo revisão" : "Review mode")
             : (Language == "pt" ? "Modo navegação" : "Navigation mode");
         UpdateConfidence();
+        RefreshHints(false);
     }
 
     /// <summary>The mode the frame is read in: a dialog in front always means navigation.</summary>
@@ -228,6 +229,12 @@ public sealed partial class GamepadViewModel : ViewModelBase
 
     /// <summary>One frame of the controller, already mapped to actions. Public for the tests.</summary>
     public void HandleFrame(MappedFrame frame, double dt)
+    {
+        Frame(frame, dt);
+        RefreshHints(frame.L1Held);
+    }
+
+    private void Frame(MappedFrame frame, double dt)
     {
         if (WindowOpen) State = _service?.State ?? GamepadState.Idle;
         var raw = _service?.State ?? GamepadState.Idle;
@@ -251,8 +258,13 @@ public sealed partial class GamepadViewModel : ViewModelBase
 
         foreach (var action in frame.Actions)
         {
-            if (action == GamepadAction.ToggleMode) { Mode = PadMode.Navigate; Play(HapticPatterns.Commit); LastAction = ModeText; continue; }
+            if (action == GamepadAction.ToggleMode) { EnterNavigation(); continue; }
             if (action == GamepadAction.ToggleControllerWindow) { ToggleWindow?.Invoke(); continue; }
+            if (action == GamepadAction.OpenMenu)
+            {
+                Play(Navigator?.Do(action) is NavOutcome.Opened or NavOutcome.Activated ? HapticPatterns.Tag : HapticPatterns.Refused);
+                continue;
+            }
             if (action == GamepadAction.ToggleHaptics)
             {
                 HapticsEnabled = !HapticsEnabled;
@@ -276,6 +288,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
 
         if (frame.Pan != 0) Analytics.PanRt(frame.Pan * dt);
         if (frame.Zoom != 0) Analytics.ZoomRt(Math.Pow(0.25, frame.Zoom * dt));
+        Edges(frame, dt);
 
         Touch(frame);
     }
@@ -339,6 +352,167 @@ public sealed partial class GamepadViewModel : ViewModelBase
                 break;
             case GamepadAction.TouchpadCommit: Commit(); break;
         }
+    }
+
+    // ------------------------------------------------------------------ the window's edges under the thumbs
+
+    private bool _edging;
+    private bool _edgeRefused;
+    private double _edgeFrom = double.NaN;
+    private double _edgeTo = double.NaN;
+
+    /// <summary>
+    /// L1 held, one thumb on each edge of the integration window: the left stick moves where it
+    /// starts, the right stick where it ends, as slowly as the stick is pushed lightly. The window
+    /// is drawn on every panel and written to the integration boxes as it moves, so △ (all samples)
+    /// or L1 + △ (this one) applies exactly what is seen. A tick marks each crossing of the run's own
+    /// borders and of the apex.
+    /// </summary>
+    private void Edges(MappedFrame frame, double dt)
+    {
+        if (!frame.L1Held)
+        {
+            _edging = false;
+            _edgeRefused = false;
+            return;
+        }
+        if (frame.EdgeLeft == 0 && frame.EdgeRight == 0) return;
+        var view = Analytics.CurrentRtView();
+        if (!_edging)
+        {
+            var start = double.IsNaN(view.Min) ? null : Analytics.IntegrationWindowOrPeak();
+            if (start is null)
+            {
+                if (!_edgeRefused) Play(HapticPatterns.Refused);
+                _edgeRefused = true;
+                return;
+            }
+            (_edgeFrom, _edgeTo) = start.Value;
+            _edging = true;
+        }
+        // full push crosses 45 % of the view in a second; the mapper has already cubed the push
+        var speed = (view.Max - view.Min) * 0.45;
+        const double narrowest = 0.005;
+        var from = _edgeFrom + frame.EdgeLeft * speed * dt;
+        var to = _edgeTo + frame.EdgeRight * speed * dt;
+        if (frame.EdgeLeft != 0) from = Math.Min(from, to - narrowest);
+        if (frame.EdgeRight != 0) to = Math.Max(to, from + narrowest);
+        foreach (var mark in Analytics.IntegrationLandmarks())
+        {
+            if (double.IsNaN(mark)) continue;
+            if (Crossed(_edgeFrom, from, mark) || Crossed(_edgeTo, to, mark)) Play(HapticPatterns.Detent);
+        }
+        _edgeFrom = from;
+        _edgeTo = to;
+        Analytics.PreviewIntegrationWindow(from, to);
+        Analytics.SetIntegrationWindow(from, to);
+        LastAction = Language == "pt" ? $"Janela {from:F3}–{to:F3} min" : $"Window {from:F3}–{to:F3} min";
+    }
+
+    private static bool Crossed(double before, double after, double mark) =>
+        (before < mark && after >= mark) || (before > mark && after <= mark);
+
+    // ------------------------------------------------------------------ the two modes
+
+    /// <summary>Starts the feature-by-feature pass, in Analytics; refused with no result to review.</summary>
+    public void EnterReview()
+    {
+        if (!Analytics.HasResults)
+        {
+            Play(HapticPatterns.Refused);
+            LastAction = Language == "pt" ? "Sem resultado para revisar." : "No result to review.";
+            return;
+        }
+        if (_main.SelectedWorkspace != 1 && !Analytics.IonTableDetached) _main.SelectedWorkspace = 1;
+        Mode = PadMode.Review;
+        Play(HapticPatterns.Commit);
+        LastAction = ModeText;
+    }
+
+    /// <summary>Hands the controller to the interface: focus, areas, every button.</summary>
+    public void EnterNavigation()
+    {
+        if (Mode == PadMode.Navigate) return;
+        Mode = PadMode.Navigate;
+        Play(HapticPatterns.Commit);
+        LastAction = ModeText;
+    }
+
+    // ------------------------------------------------------------------ what the buttons do right now
+
+    [ObservableProperty] private IReadOnlyList<PadHint> _hints = Array.Empty<PadHint>();
+    [ObservableProperty] private string _hintTitle = string.Empty;
+    private string _hintKey = string.Empty;
+
+    /// <summary>
+    /// Rebuilds the strip under the window when what it would say has changed: the mode, L1, the kind
+    /// of control that has focus, the area. The review's entries are the map's own labels.
+    /// </summary>
+    private void RefreshHints(bool l1)
+    {
+        var mode = EffectiveMode;
+        var context = mode == PadMode.Navigate ? Navigator?.Context() ?? NavContext.Empty : NavContext.Empty;
+        var pt = Language == "pt";
+        var reviewing = _main.SelectedWorkspace == 1 && Analytics.HasResults;
+        var key = $"{mode}|{l1}|{context.Kind}|{context.Zone}|{context.InDialog}|{pt}|{reviewing}";
+        if (key == _hintKey) return;
+        _hintKey = key;
+
+        var hints = new List<PadHint>();
+        void Add(string glyph, string text)
+        {
+            if (text.Length > 0) hints.Add(new PadHint(glyph, text));
+        }
+        string Map(PadButton button, bool layer) =>
+            ControllerMap.Find(button, layer, PadMode.Review) is { } b ? (pt ? b.Pt : b.En) : string.Empty;
+
+        if (mode == PadMode.Review)
+        {
+            HintTitle = pt ? "REVISÃO" : "REVIEW";
+            Add("✕", Map(PadButton.Cross, l1));
+            Add("○", Map(PadButton.Circle, l1));
+            Add("□", Map(PadButton.Square, l1));
+            Add("△", Map(PadButton.Triangle, l1));
+            if (l1)
+            {
+                Add("L ◂▸", pt ? "Borda esquerda" : "Left edge");
+                Add("R ◂▸", pt ? "Borda direita" : "Right edge");
+                Add("◂ ▸", pt ? "Sair para outro workspace" : "Leave to another workspace");
+                Add("OPTIONS", Map(PadButton.Options, true));
+            }
+            else
+            {
+                Add("R ↕", pt ? "Features" : "Features");
+                Add("R1", pt ? "Evidência" : "Evidence");
+                Add("L1", pt ? "Tags · bordas da janela" : "Tags · window edges");
+                Add("OPTIONS", pt ? "Menu" : "Menu");
+            }
+        }
+        else
+        {
+            HintTitle = (pt ? "NAVEGAÇÃO" : "NAVIGATION") + (string.IsNullOrEmpty(context.Zone) ? string.Empty : " · " + context.Zone);
+            Add("✕", context.Kind switch
+            {
+                FocusKind.Button => pt ? "Apertar" : "Press",
+                FocusKind.Toggle => pt ? "Alternar" : "Toggle",
+                FocusKind.Text => pt ? "Digitar" : "Type",
+                FocusKind.Choice => pt ? "Abrir" : "Open",
+                FocusKind.List => pt ? "Escolher" : "Choose",
+                FocusKind.Tab => pt ? "Abrir a aba" : "Open the tab",
+                FocusKind.ReviewTable => reviewing ? (pt ? "Revisar daqui" : "Review from here") : string.Empty,
+                FocusKind.None => pt ? "Começar" : "Start",
+                _ => string.Empty,
+            });
+            if (context.Kind == FocusKind.Text) Add("□", pt ? "Apagar" : "Erase");
+            if (context.Kind is FocusKind.ReviewTable or FocusKind.List) Add("↕", pt ? "Linhas" : "Rows");
+            if (context.Kind == FocusKind.Chart) Add("TOUCHPAD", pt ? "Cursor · clique" : "Cursor · click");
+            Add("○", pt ? "Voltar" : "Back");
+            Add("L2 R2", pt ? "Área" : "Area");
+            Add("L1 R1", context.InDialog ? (pt ? "Aba" : "Tab") : "Workspace");
+            Add("R", pt ? "Rolar" : "Scroll");
+            if (!context.InDialog) Add("OPTIONS", reviewing ? (pt ? "Menu · segurar: revisar" : "Menu · hold: review") : "Menu");
+        }
+        Hints = hints;
     }
 
     /// <summary>
@@ -434,10 +608,11 @@ public sealed partial class GamepadViewModel : ViewModelBase
             {
                 case GamepadAction.ToggleMode:
                     if (DialogInFront()) { Play(HapticPatterns.Refused); continue; }
-                    Mode = Analytics.HasResults ? PadMode.Review : PadMode.Navigate;
-                    if (Mode == PadMode.Review && _main.SelectedWorkspace != 1) _main.SelectedWorkspace = 1;
-                    Play(Mode == PadMode.Review ? HapticPatterns.Commit : HapticPatterns.Refused);
-                    LastAction = Mode == PadMode.Review ? ModeText : (Language == "pt" ? "Sem resultado para revisar." : "No result to review.");
+                    EnterReview();
+                    continue;
+                case GamepadAction.Activate when !DialogInFront() && Analytics.HasResults && Navigator?.Context().Kind == FocusKind.ReviewTable:
+                    // Cross on the ion table is "play": the review starts on the selected feature
+                    EnterReview();
                     continue;
                 case GamepadAction.ToggleControllerWindow:
                     ToggleWindow?.Invoke();
@@ -461,10 +636,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
                 finally { _padSwitchingWorkspace = false; }
                 if (_main.SelectedWorkspace == 1 && Analytics.HasResults && !DialogInFront())
                 {
-                    LastAction = Language == "pt" ? "Analytics · segure Options para revisar" : "Analytics · hold Options to review";
-                    _main.Status = Language == "pt"
-                        ? "Controle em modo navegação: segure Options para revisar, L1 / R1 trocam de workspace."
-                        : "Controller in navigation mode: hold Options to review, L1 / R1 change workspace.";
+                    LastAction = Language == "pt" ? "Analytics · ✕ na tabela de íons para revisar" : "Analytics · ✕ on the ion table to review";
                 }
             }
             else

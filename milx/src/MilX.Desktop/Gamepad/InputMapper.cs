@@ -26,6 +26,13 @@ public sealed class MappedFrame
     /// <summary>Navigation mode: scroll velocity, −1…1 on each axis (right stick, and the triggers vertically).</summary>
     public double ScrollX { get; set; }
     public double ScrollY { get; set; }
+
+    /// <summary>
+    /// Review mode with L1 held: the speed of each edge of the integration window, −1…1 (left stick the
+    /// left edge, right stick the right one), shaped so that a light push moves a hair.
+    /// </summary>
+    public double EdgeLeft { get; set; }
+    public double EdgeRight { get; set; }
 }
 
 /// <summary>
@@ -44,6 +51,11 @@ public sealed class InputMapper
     private double _optionsHeld = -1;
     private bool _optionsLongFired;
     private bool _l1UsedAsShift;
+
+    /// <summary>How far a trigger is pulled to count as a press in navigation mode.</summary>
+    public const double TriggerPress = 0.5;
+
+    private static readonly string[] StickKeys = { "lx", "ly", "rx", "ry" };
 
     /// <summary>How long Options is held to switch mode, in seconds.</summary>
     public const double LongPress = 0.6;
@@ -92,7 +104,7 @@ public sealed class InputMapper
         if (l1Now && !l1Before) _l1UsedAsShift = false;
         if (!l1Now && l1Before && nav && !_l1UsedAsShift) frame.Actions.Add(GamepadAction.PreviousWorkspace);
 
-        // Options: a tap shows the map, a hold switches mode, L1 + Options is the chord of the table
+        // Options: a tap opens the menu, a hold switches mode, L1 + Options is the chord of the table
         var optNow = state.IsDown(PadButton.Options);
         var optBefore = _last.IsDown(PadButton.Options);
         if (optNow && !optBefore)
@@ -133,9 +145,32 @@ public sealed class InputMapper
             var rx = Shape(state.RightX);
             var ry = Shape(state.RightY);
             frame.ScrollX = rx * Math.Abs(rx);
-            frame.ScrollY = Math.Clamp(ry * Math.Abs(ry) + Trigger(state.R2) - Trigger(state.L2), -1, 1);
+            frame.ScrollY = ry * Math.Abs(ry);
+            // the triggers hop between the areas of the screen: one hop per pull past half travel
+            if (state.L2 >= TriggerPress && _last.L2 < TriggerPress) frame.Actions.Add(GamepadAction.PreviousZone);
+            if (state.R2 >= TriggerPress && _last.R2 < TriggerPress) frame.Actions.Add(GamepadAction.NextZone);
             frame.Finger1 = state.Finger1;
             frame.Finger2 = state.Finger2;
+            _last = state;
+            return frame;
+        }
+
+        if (frame.L1Held)
+        {
+            // L1 and the sticks shape the integration window: one thumb on each edge. Cubed, so the
+            // first third of the travel is for hundredths of a minute and the rim for crossing the view.
+            var el = Shape(state.LeftX);
+            var er = Shape(state.RightX);
+            frame.EdgeLeft = el * el * el;
+            frame.EdgeRight = er * er * er;
+            if (el != 0 || er != 0) _l1UsedAsShift = true;
+            foreach (var key in StickKeys) _repeatTimers.Remove(key);
+            frame.Finger1 = state.Finger1;
+            frame.Finger2 = state.Finger2;
+            var two = state.FingerCount == 2;
+            var was = _last.FingerCount == 2;
+            frame.TwoFingersBegan = two && !was;
+            frame.TwoFingersEnded = !two && was;
             _last = state;
             return frame;
         }

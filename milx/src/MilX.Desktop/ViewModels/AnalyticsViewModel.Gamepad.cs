@@ -104,6 +104,22 @@ public sealed partial class AnalyticsViewModel
         return new[] { p.RtLeft, p.Rt, p.RtRight };
     }
 
+    /// <summary>
+    /// Where a window shaped with the sticks starts: the window in the integration boxes, else the
+    /// peak of the sample in focus, else the middle third of the view. Null with no trace on screen.
+    /// </summary>
+    public (double From, double To)? IntegrationWindowOrPeak()
+    {
+        if (TryIntegrationWindow(out var from, out var to)) return (from, to);
+        var peak = FocusedPanel()?.Sample;
+        if (peak is { HasPeak: true } && !double.IsNaN(peak.RtLeft) && !double.IsNaN(peak.RtRight) && peak.RtRight > peak.RtLeft)
+            return (peak.RtLeft, peak.RtRight);
+        var (min, max) = CurrentRtView();
+        if (double.IsNaN(min) || max <= min) return null;
+        var third = (max - min) / 3;
+        return (min + third, max - third);
+    }
+
     /// <summary>Shows a window being drawn on the touchpad on every panel, without touching the integration boxes yet.</summary>
     public void PreviewIntegrationWindow(double from, double to)
     {

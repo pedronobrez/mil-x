@@ -1,14 +1,20 @@
+using System.Runtime.CompilerServices;
 using Avalonia;
+using Avalonia.Animation;
+using Avalonia.Animation.Easings;
 using Avalonia.Automation.Peers;
 using Avalonia.Automation.Provider;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
+using MilX.Desktop.Controls;
 using MilX.Desktop.Gamepad;
 using MilX.Desktop.ViewModels;
 using ShapePath = Avalonia.Controls.Shapes.Path;
@@ -18,13 +24,17 @@ namespace MilX.Desktop.Views;
 /// <summary>
 /// The whole application from the controller, without a mouse or a keyboard.
 ///
-/// Focus is moved the way a television interface moves it (<see cref="SpatialNavigation"/>): among
-/// the controls that can take focus and are on screen, the nearest one in the direction pressed.
-/// The D-pad first offers its arrow to the control that has focus — a list moves its selection, a
-/// menu its highlight, a text box its caret — and moves focus only when the control does not use
-/// it; the left stick always moves focus, which is how one leaves a list. Cross presses: through the
-/// same automation interfaces a screen reader uses (invoke, toggle, select, expand), which every
-/// standard control implements. Text boxes open an on-screen keyboard.
+/// The screen is read as a console interface reads one: a handful of named <b>areas</b> (the ion
+/// table, the filters, the verdict, the integration strip…), not eighty loose controls. The triggers
+/// hop from area to area, each area remembers where focus was, and the D-pad moves inside the area
+/// it is in and leaves it only when nothing lies further that way (<see cref="SpatialNavigation"/>
+/// decides which control is "that way"). An area is whatever a view marks with <see cref="Pad.Zone"/>,
+/// and otherwise every panel and band of the application's own style.
+///
+/// The D-pad first offers its arrow to the control that has focus — a table moves its selection, a
+/// menu its highlight — and moves focus when the control does not use it, or has run out of rows.
+/// Cross presses through the same automation interfaces a screen reader uses (invoke, toggle,
+/// select, expand), which every standard control implements. Text boxes open an on-screen keyboard.
 ///
 /// What only a mouse could do — click a chart, shift-drag a window across a peak — the touchpad does
 /// as a trackpad: a cursor drawn over the window, and pointer events raised on whatever is under it.
@@ -36,6 +46,10 @@ public sealed class GamepadNavigator : IUiNavigator
     private readonly Pointer _pointer = new(Avalonia.Input.Pointer.GetNextFreeId(), PointerType.Mouse, true);
 
     private Border? _highlight;
+    private Border? _zoneFrame;
+    private Border? _zonePill;
+    private TextBlock? _zonePillText;
+    private double _zoneShown;
     private ShapePath? _cursor;
     private Window? _overlayWindow;
     private Point _cursorPos = new(-1, -1);
@@ -48,11 +62,21 @@ public sealed class GamepadNavigator : IUiNavigator
     private ulong _lastPressTime;
     private bool _active;
 
+    private Control? _lastFocused;
+    private Control? _contextFor;
+    private string _contextLanguage = string.Empty;
+    private NavContext _context = NavContext.Empty;
+    /// <summary>Where focus was in each area, so coming back lands where one left.</summary>
+    private readonly ConditionalWeakTable<Visual, WeakReference<Control>> _remembered = new();
+
     public GamepadNavigator(MainWindow main, MainWindowViewModel vm)
     {
         _main = main;
         _vm = vm;
     }
+
+    private string Language => _vm.Gamepad.Language;
+    private bool Pt => Language == "pt";
 
     // ------------------------------------------------------------------ where things are
 
@@ -71,40 +95,176 @@ public sealed class GamepadNavigator : IUiNavigator
     /// <summary>The root focus moves within: the popup a focused control sits in (an open menu or drop-down), else the window.</summary>
     private Visual RootOf(Control? focused) => focused?.GetVisualRoot() as Visual ?? ActiveWindow;
 
-    private static Box? BoxOf(Control c, Visual root)
+    private static Box? BoxOf(Visual c, Visual root)
     {
         var origin = c.TranslatePoint(new Point(0, 0), root);
         if (origin is null) return null;
         return new Box(origin.Value.X, origin.Value.Y, c.Bounds.Width, c.Bounds.Height);
     }
 
+    /// <summary>A control focus can land on, the area it belongs to, and whether it can be seen right now.</summary>
+    private sealed record Candidate(Control Control, Box Box, Visual? Zone, bool OnScreen);
+
     /// <summary>
     /// Every control focus can land on, as the user sees them: tab stops that are visible, enabled,
-    /// of some size, and not scrolled out of their scroll viewer.
+    /// of some size, and not cut away by anything that clips them. The one exception is what a scroll
+    /// viewer has scrolled out of sight while focus is inside that same viewer: those stay reachable,
+    /// and moving onto one scrolls it in — which is how a strip wider than the window is walked.
     /// </summary>
-    private List<(Control Control, Box Box)> Candidates(Visual root)
+    private List<Candidate> Candidates(Visual root, Control? focused)
     {
-        var list = new List<(Control, Box)>();
-        var rootBox = root.Bounds;
-        foreach (var v in root.GetVisualDescendants())
-        {
-            if (v is not Control c) continue;
-            if (!c.Focusable || !c.IsEffectivelyVisible || !c.IsEffectivelyEnabled || !KeyboardNavigation.GetIsTabStop(c)) continue;
-            if (c.Bounds.Width < 2 || c.Bounds.Height < 2) continue;
-            var box = BoxOf(c, root);
-            if (box is not { } b) continue;
-            if (b.Right < 0 || b.Bottom < 0 || b.X > rootBox.Width || b.Y > rootBox.Height) continue;
-            var viewer = c.FindAncestorOfType<ScrollViewer>();
-            if (viewer is not null && BoxOf(viewer, root) is { } vb && (b.Bottom < vb.Y || b.Y > vb.Bottom || b.Right < vb.X || b.X > vb.Right)) continue;
-            list.Add((c, b));
-        }
+        var list = new List<Candidate>();
+        var rootRect = new Rect(0, 0, root.Bounds.Width, root.Bounds.Height);
+        Collect(root, root, rootRect, focused?.FindAncestorOfType<ScrollViewer>(), list);
         return list;
     }
 
-    private bool FocusOn(Control target)
+    private void Collect(Visual parent, Visual root, Rect rootRect, ScrollViewer? scrollOfFocus, List<Candidate> list)
     {
+        foreach (var child in parent.GetVisualChildren())
+        {
+            if (!child.IsVisible) continue;
+            if (child is Control c && c.Focusable && c.IsEffectivelyEnabled && KeyboardNavigation.GetIsTabStop(c)
+                && c.Bounds.Width >= 2 && c.Bounds.Height >= 2 && BoxOf(c, root) is { } box)
+            {
+                var seen = Seen(c, box, root, rootRect, out var scrolledOutOf);
+                if (seen || (scrolledOutOf is not null && ReferenceEquals(scrolledOutOf, scrollOfFocus)))
+                    list.Add(new Candidate(c, box, ZoneOf(c), seen));
+            }
+            // a table is one stop: its rows are walked with the arrows, not with focus
+            if (child is DataGrid) continue;
+            Collect(child, root, rootRect, scrollOfFocus, list);
+        }
+    }
+
+    /// <summary>
+    /// True when enough of the control is inside everything that clips it. When it is not, and what
+    /// hides it is a scroll viewer, that viewer is handed back.
+    /// </summary>
+    private static bool Seen(Control c, Box box, Visual root, Rect rootRect, out ScrollViewer? scrolledOutOf)
+    {
+        scrolledOutOf = null;
+        var full = new Rect(box.X, box.Y, box.Width, box.Height);
+        bool Hidden(Rect r) => r.Width < Math.Min(full.Width, 16) * 0.6 || r.Height < Math.Min(full.Height, 16) * 0.6;
+        var visible = full.Intersect(rootRect);
+        if (Hidden(visible)) return false;
+        for (var v = c.GetVisualParent(); v is not null && !ReferenceEquals(v, root); v = v.GetVisualParent())
+        {
+            if (!v.ClipToBounds && v is not ScrollViewer) continue;
+            if (v.TranslatePoint(new Point(0, 0), root) is not { } origin) continue;
+            visible = visible.Intersect(new Rect(origin, v.Bounds.Size));
+            if (!Hidden(visible)) continue;
+            scrolledOutOf = v as ScrollViewer ?? (v is ScrollContentPresenter ? v.FindAncestorOfType<ScrollViewer>() : null);
+            return false;
+        }
+        return true;
+    }
+
+    // ------------------------------------------------------------------ areas
+
+    /// <summary>The area a control is in: the nearest ancestor a view named, or the nearest panel or band.</summary>
+    private static Visual? ZoneOf(Visual? control)
+    {
+        for (var v = control; v is not null; v = v.GetVisualParent())
+        {
+            if (v is Control named && !string.IsNullOrEmpty(Pad.GetZone(named))) return v;
+            if (!ReferenceEquals(v, control) && v is Border b && (b.Classes.Contains("panel") || b.Classes.Contains("band"))) return v;
+        }
+        return null;
+    }
+
+    /// <summary>The name a view gave the area; for a panel that gave none, its eyebrow label ("ION TABLE" → "Ion table").</summary>
+    private string? ZoneName(Visual? zone)
+    {
+        if (zone is null) return null;
+        if (zone is Control c && Pad.GetZone(c) is { Length: > 0 } name) return Pad.Name(name, Language);
+        var eyebrow = zone.GetVisualDescendants().OfType<TextBlock>()
+            .FirstOrDefault(t => t.Classes.Contains("eyebrow") && t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text))?.Text?.Trim();
+        if (string.IsNullOrEmpty(eyebrow)) return null;
+        return char.ToUpperInvariant(eyebrow[0]) + eyebrow[1..].ToLowerInvariant();
+    }
+
+    private sealed record Area(Visual? Zone, Box Box, List<Candidate> Members);
+
+    /// <summary>The areas on screen, in reading order.</summary>
+    private List<Area> Areas(Visual root, List<Candidate> candidates)
+    {
+        var areas = new List<Area>();
+        foreach (var c in candidates.Where(c => c.OnScreen))
+        {
+            var area = areas.FirstOrDefault(a => ReferenceEquals(a.Zone, c.Zone));
+            if (area is null)
+            {
+                var box = c.Zone is null ? c.Box : BoxOf(c.Zone, root) ?? c.Box;
+                areas.Add(area = new Area(c.Zone, box, new List<Candidate>()));
+            }
+            area.Members.Add(c);
+        }
+        var order = SpatialNavigation.ReadingOrder(areas.Select(a => a.Box).ToList());
+        return order.Select(i => areas[i]).ToList();
+    }
+
+    /// <summary>Where focus lands on entering an area: where it was last time, else its table or list, else its first control.</summary>
+    private Control EntryOf(Area area)
+    {
+        if (area.Zone is not null && _remembered.TryGetValue(area.Zone, out var weak) && weak.TryGetTarget(out var last)
+            && area.Members.Any(m => ReferenceEquals(m.Control, last)))
+            return last;
+        var table = area.Members.FirstOrDefault(m => m.Control is DataGrid);
+        if (table is not null) return table.Control;
+        return area.Members[SpatialNavigation.First(area.Members.Select(m => m.Box).ToList())].Control;
+    }
+
+    private NavOutcome Zone(int step)
+    {
+        var focused = Focused();
+        var root = RootOf(focused);
+        var areas = Areas(root, Candidates(root, focused));
+        if (areas.Count == 0) return NavOutcome.Nothing;
+        if (areas.Count == 1) return Tab(step);
+        var zone = ZoneOf(focused);
+        var at = focused is null ? -1 : areas.FindIndex(a => ReferenceEquals(a.Zone, zone));
+        var next = at < 0 ? (step > 0 ? 0 : areas.Count - 1) : ((at + step) % areas.Count + areas.Count) % areas.Count;
+        return FocusOn(EntryOf(areas[next]), frame: true) ? NavOutcome.Moved : NavOutcome.Nothing;
+    }
+
+    /// <summary>Moves focus to an area by its element; what the menu's "Go to" entries call.</summary>
+    private void GoToZone(Visual zone)
+    {
+        var window = ActiveWindow;
+        var area = Areas(window, Candidates(window, null)).FirstOrDefault(a => ReferenceEquals(a.Zone, zone));
+        if (area is not null) FocusOn(EntryOf(area), frame: true);
+    }
+
+    /// <summary>Puts focus somewhere sensible when nothing visible has it: the screen's table, else its first control below the menus.</summary>
+    private void FocusDefault()
+    {
+        if (!_active || Focused() is not null) return;
+        var window = ActiveWindow;
+        var candidates = Candidates(window, null).Where(c => c.OnScreen && !IsChrome(c.Control)).ToList();
+        if (candidates.Count == 0) return;
+        var pick = candidates.FirstOrDefault(c => c.Control is DataGrid)
+                   ?? candidates[SpatialNavigation.First(candidates.Select(c => c.Box).ToList())];
+        FocusOn(pick.Control);
+    }
+
+    /// <summary>The menu bar and the workspace tabs: reachable, but never where a screen starts.</summary>
+    private static bool IsChrome(Control c) =>
+        c.FindAncestorOfType<Menu>(includeSelf: true) is not null
+        || (c is TabItem && ItemsControl.ItemsControlFromItemContainer(c) is TabControl { Name: "WorkspaceTabs" });
+
+    private bool FocusOn(Control target, bool frame = false)
+    {
+        var before = Focused();
+        // entering a list or a tab strip lands on what is selected in it, not on whatever is nearest
+        if (target is ListBoxItem or TabItem && ItemsControl.ItemsControlFromItemContainer(target) is SelectingItemsControl owner
+            && (before is null || !ReferenceEquals(ItemsControl.ItemsControlFromItemContainer(before), owner))
+            && owner.SelectedIndex >= 0 && owner.ContainerFromIndex(owner.SelectedIndex) is Control { IsEffectivelyVisible: true, Focusable: true } selected)
+            target = selected;
         if (!target.Focus(NavigationMethod.Directional)) return false;
         target.BringIntoView();
+        var zone = ZoneOf(target);
+        if (!ReferenceEquals(zone, ZoneOf(before))) Announce(zone, frame);
         UpdateHighlight();
         return true;
     }
@@ -125,11 +285,14 @@ public sealed class GamepadNavigator : IUiNavigator
             case GamepadAction.FocusRight: return Move(NavDirection.Right);
             case GamepadAction.FocusNext: return Tab(+1);
             case GamepadAction.FocusPrevious: return Tab(-1);
+            case GamepadAction.PreviousZone: return Zone(-1);
+            case GamepadAction.NextZone: return Zone(+1);
             case GamepadAction.Activate: return Activate();
             case GamepadAction.Back: return Back();
             case GamepadAction.Erase: return Erase();
             case GamepadAction.ContextMenu: return OpenContextMenu();
-            case GamepadAction.CommandPalette: return OpenPalette();
+            case GamepadAction.CommandPalette:
+            case GamepadAction.OpenMenu: return OpenMenu();
             case GamepadAction.PreviousWorkspace: return Workspace(-1);
             case GamepadAction.NextWorkspace: return Workspace(+1);
             default: return NavOutcome.Nothing;
@@ -151,17 +314,39 @@ public sealed class GamepadNavigator : IUiNavigator
         var focused = Focused();
         // only controls that move something inside themselves get the arrow; anything else — a button
         // on a scrolling page, a text box whose caret would eat it — moves focus, as a remote does
-        if (focused is not null && ConsumesArrows(focused) && SendKey(focused, key))
+        if (focused is not null && UsesArrow(focused, direction))
         {
-            UpdateHighlight();
-            return NavOutcome.Moved;
+            var owner = (Control?)focused.FindAncestorOfType<DataGrid>(includeSelf: true)
+                        ?? ItemsControl.ItemsControlFromItemContainer(focused) as SelectingItemsControl;
+            var before = SelectedIndexOf(owner);
+            if (SendKey(focused, key))
+            {
+                // a table or a list at its last row has nothing more to give: the arrow leaves it
+                if (owner is null || before != SelectedIndexOf(owner) || !ReferenceEquals(Focused(), focused))
+                {
+                    UpdateHighlight();
+                    return NavOutcome.Moved;
+                }
+            }
         }
         return Move(direction);
     }
 
-    /// <summary>Lists, grids, trees, menus, drop-downs, sliders and spinners: the controls an arrow moves inside.</summary>
-    private static bool ConsumesArrows(Control focused)
+    private static int SelectedIndexOf(Control? owner) => owner switch
     {
+        DataGrid grid => grid.SelectedIndex,
+        SelectingItemsControl list => list.SelectedIndex,
+        _ => -1,
+    };
+
+    /// <summary>
+    /// Whether the control moves something inside itself with this arrow. A table uses only up and
+    /// down — left and right would walk its cells, which shows nothing and keeps the D-pad from leaving.
+    /// A number box and a closed drop-down use none: passing over one must not change its value.
+    /// </summary>
+    private static bool UsesArrow(Control focused, NavDirection direction)
+    {
+        var vertical = direction is NavDirection.Up or NavDirection.Down;
         var depth = 0;
         for (Visual? v = focused; v is not null && depth < 6; v = v.GetVisualParent(), depth++)
         {
@@ -169,8 +354,15 @@ public sealed class GamepadNavigator : IUiNavigator
             {
                 case ScrollViewer when depth > 0 && v.GetVisualParent() is not (ListBox or DataGrid or TreeView or ComboBox):
                     return false;
-                case ListBox or ListBoxItem or DataGrid or TreeView or TreeViewItem or Menu or MenuItem or ComboBox or ComboBoxItem
-                    or Slider or NumericUpDown or ButtonSpinner or DataGridRow or DataGridCell:
+                case DataGrid or DataGridRow or DataGridCell:
+                    return vertical;
+                case NumericUpDown or ButtonSpinner:
+                    return false;
+                case ComboBox combo:
+                    return combo.IsDropDownOpen;
+                case Slider slider:
+                    return vertical == (slider.Orientation == Orientation.Vertical);
+                case ListBox or ListBoxItem or TreeView or TreeViewItem or Menu or MenuItem or ComboBoxItem:
                     return true;
             }
         }
@@ -181,26 +373,29 @@ public sealed class GamepadNavigator : IUiNavigator
     {
         var focused = Focused();
         var root = RootOf(focused);
-        var candidates = Candidates(root);
+        var candidates = Candidates(root, focused);
         if (candidates.Count == 0) return NavOutcome.Nothing;
-        var boxes = candidates.Select(c => c.Box).ToList();
-        int index;
         if (focused is null || BoxOf(focused, root) is not { } from)
         {
-            index = SpatialNavigation.First(boxes);
+            var seen = candidates.Where(c => c.OnScreen && !IsChrome(c.Control)).ToList();
+            if (seen.Count == 0) seen = candidates;
+            return FocusOn(seen[SpatialNavigation.First(seen.Select(c => c.Box).ToList())].Control) ? NavOutcome.Moved : NavOutcome.Nothing;
         }
-        else
-        {
-            index = SpatialNavigation.Pick(from, boxes, direction);
-        }
-        return index >= 0 && FocusOn(candidates[index].Control) ? NavOutcome.Moved : NavOutcome.Nothing;
+        // inside the area first: the D-pad leaves an area only when nothing in it lies further that way
+        var zone = ZoneOf(focused);
+        var inside = candidates.Where(c => ReferenceEquals(c.Zone, zone)).ToList();
+        var index = SpatialNavigation.Pick(from, inside.Select(c => c.Box).ToList(), direction);
+        if (index >= 0) return FocusOn(inside[index].Control) ? NavOutcome.Moved : NavOutcome.Nothing;
+        var outside = candidates.Where(c => c.OnScreen && !ReferenceEquals(c.Zone, zone)).ToList();
+        index = SpatialNavigation.Pick(from, outside.Select(c => c.Box).ToList(), direction);
+        return index >= 0 && FocusOn(outside[index].Control) ? NavOutcome.Moved : NavOutcome.Nothing;
     }
 
     private NavOutcome Tab(int step)
     {
         var focused = Focused();
         var root = RootOf(focused);
-        var candidates = Candidates(root);
+        var candidates = Candidates(root, focused).Where(c => c.OnScreen).ToList();
         if (candidates.Count == 0) return NavOutcome.Nothing;
         var order = SpatialNavigation.ReadingOrder(candidates.Select(c => c.Box).ToList());
         var at = focused is null ? -1 : order.ToList().FindIndex(i => ReferenceEquals(candidates[i].Control, focused));
@@ -222,20 +417,26 @@ public sealed class GamepadNavigator : IUiNavigator
             combo.IsDropDownOpen = true;
             return NavOutcome.Opened;
         }
+        // Enter in a table would walk down a row: a table has nothing to press
+        if (focused.FindAncestorOfType<DataGrid>(includeSelf: true) is not null) return NavOutcome.Nothing;
         if (SendKey(focused, Key.Enter)) return NavOutcome.Activated;
+        return Press(focused) ? NavOutcome.Activated : NavOutcome.Nothing;
+    }
 
-        // the standard controls all speak the automation interfaces a screen reader uses
-        var peer = ControlAutomationPeer.CreatePeerForElement(focused);
-        if (peer.GetProvider<IInvokeProvider>() is { } invoke) { invoke.Invoke(); return NavOutcome.Activated; }
-        if (peer.GetProvider<IToggleProvider>() is { } toggle) { toggle.Toggle(); return NavOutcome.Activated; }
-        if (peer.GetProvider<ISelectionItemProvider>() is { } item) { item.Select(); return NavOutcome.Activated; }
+    /// <summary>Presses a control through the automation interfaces a screen reader uses, which the standard controls all speak.</summary>
+    private static bool Press(Control control)
+    {
+        var peer = ControlAutomationPeer.CreatePeerForElement(control);
+        if (peer.GetProvider<IInvokeProvider>() is { } invoke) { invoke.Invoke(); return true; }
+        if (peer.GetProvider<IToggleProvider>() is { } toggle) { toggle.Toggle(); return true; }
+        if (peer.GetProvider<ISelectionItemProvider>() is { } item) { item.Select(); return true; }
         if (peer.GetProvider<IExpandCollapseProvider>() is { } expand)
         {
             if (expand.ExpandCollapseState == Avalonia.Automation.ExpandCollapseState.Expanded) expand.Collapse();
             else expand.Expand();
-            return NavOutcome.Activated;
+            return true;
         }
-        return NavOutcome.Nothing;
+        return false;
     }
 
     private NavOutcome Back()
@@ -290,19 +491,20 @@ public sealed class GamepadNavigator : IUiNavigator
         return NavOutcome.Nothing;
     }
 
-    private NavOutcome OpenPalette()
-    {
-        CommandPalette.Open(_main, _vm);
-        return NavOutcome.Opened;
-    }
-
     private NavOutcome Workspace(int step)
     {
         var window = ActiveWindow;
+        if (window is PadMenu menu)
+        {
+            menu.JumpSection(step);
+            return NavOutcome.Moved;
+        }
         if (ReferenceEquals(window, _main))
         {
             const int count = 5;
             _vm.SelectedWorkspace = ((_vm.SelectedWorkspace + step) % count + count) % count;
+            // focus was in the workspace that has just gone: once the new one is laid out, start in it
+            Dispatcher.UIThread.Post(FocusDefault, DispatcherPriority.Background);
             return NavOutcome.Moved;
         }
         // in another window: the tabs nearest the focus, else the next control
@@ -314,6 +516,197 @@ public sealed class GamepadNavigator : IUiNavigator
             return NavOutcome.Moved;
         }
         return Tab(step);
+    }
+
+    // ------------------------------------------------------------------ the menu
+
+    /// <summary>
+    /// Options: everything that can be done from here in one list — start or leave the review, jump to
+    /// an area, press any button of the screen, change workspace, the controller's own switches, and
+    /// the menu bar. Read off the window as it is, so it cannot list what is not there.
+    /// </summary>
+    private NavOutcome OpenMenu()
+    {
+        if (Windows().OfType<PadMenu>().FirstOrDefault() is { } open)
+        {
+            open.Close();
+            return NavOutcome.Activated;
+        }
+        var front = ActiveWindow;
+        if (front is not MainWindow && front is not IonTableWindow && front is not ControllerWindow) return NavOutcome.Nothing;
+        PadMenu.Open(_main, MenuEntries(), Language);
+        return NavOutcome.Opened;
+    }
+
+    /// <summary>Runs once the menu has closed and the main window is in front again, where focus can be moved.</summary>
+    private Action Later(Action act) => () =>
+    {
+        _main.Activate();
+        Dispatcher.UIThread.Post(act, DispatcherPriority.Background);
+    };
+
+    public List<PadMenuEntry> MenuEntries()
+    {
+        var pad = _vm.Gamepad;
+        var entries = new List<PadMenuEntry>();
+        var here = Pt ? "Agora" : "Now";
+        if (_vm.Analytics.HasResults)
+        {
+            if (pad.Mode == PadMode.Review)
+                entries.Add(new PadMenuEntry(here, Pt ? "Navegar pela tela (sair da revisão)" : "Move around the screen (leave the review)", true, Later(pad.EnterNavigation)));
+            else
+                entries.Add(new PadMenuEntry(here, Pt ? "Revisar as features" : "Review the features", true, Later(pad.EnterReview)));
+        }
+        if (_vm.SelectedWorkspace == 1 && _vm.Analytics.HasResults)
+        {
+            var a = _vm.Analytics;
+            entries.Add(new PadMenuEntry(here, Pt ? "Salvar a revisão" : "Save the review", a.CurationDirty || a.PeaksEdited, () => a.SaveCurationCommand.Execute(null)));
+            entries.Add(new PadMenuEntry(here, Pt ? "Próxima não revisada" : "Next unreviewed", !a.AllShownReviewed, () => a.NextUnreviewedCommand.Execute(null)));
+        }
+
+        var candidates = Candidates(_main, null);
+        var goTo = Pt ? "Ir para" : "Go to";
+        foreach (var area in Areas(_main, candidates))
+        {
+            if (area.Zone is not { } zone || ZoneName(zone) is not { } name) continue;
+            if (area.Members.All(m => IsChrome(m.Control))) continue;
+            entries.Add(new PadMenuEntry(goTo, name, true, Later(() =>
+            {
+                pad.EnterNavigation();
+                GoToZone(zone);
+            })));
+        }
+
+        entries.AddRange(ScreenEntries());
+
+        var workspaces = new[] { "Explorer", "Analytics", "Method", "Samples", "Statistics" };
+        for (var i = 0; i < workspaces.Length; i++)
+        {
+            var index = i;
+            entries.Add(new PadMenuEntry("Workspaces", workspaces[i] + (i == _vm.SelectedWorkspace ? "  ●" : string.Empty), i != _vm.SelectedWorkspace, Later(() =>
+            {
+                _vm.SelectedWorkspace = index;
+                Dispatcher.UIThread.Post(FocusDefault, DispatcherPriority.Background);
+            })));
+        }
+
+        var controller = Pt ? "Controle" : "Controller";
+        entries.Add(new PadMenuEntry(controller, Pt ? "Mapa dos botões" : "Button map", true, () => pad.ToggleWindow?.Invoke()));
+        entries.Add(new PadMenuEntry(controller, pad.HapticsEnabled ? (Pt ? "Desligar a vibração" : "Turn vibration off") : (Pt ? "Ligar a vibração" : "Turn vibration on"), true,
+            () => pad.HapticsEnabled = !pad.HapticsEnabled));
+
+        entries.AddRange(PadMenu.MenuBar(_main, _vm, Pt ? "Menus" : "Menus"));
+        return entries;
+    }
+
+    /// <summary>
+    /// Every button, switch and field of the screen as a menu entry, under its area's name: the
+    /// buttons are pressed from the menu, the fields are jumped to. Template parts (a scroll bar's
+    /// arrows, a spinner's) are not the screen's own controls and are left out.
+    /// </summary>
+    private List<PadMenuEntry> ScreenEntries()
+    {
+        var section = Pt ? "Nesta tela" : "On this screen";
+        var entries = new List<PadMenuEntry>();
+        void Walk(Visual parent)
+        {
+            foreach (var child in parent.GetVisualChildren())
+            {
+                if (!child.IsVisible || child is Menu or DataGrid or GamepadHintBar) continue;
+                if (child is Control { Focusable: true, TemplatedParent: null } c && KeyboardNavigation.GetIsTabStop(c))
+                {
+                    var area = ZoneName(ZoneOf(c));
+                    string Named(string label) => area is null ? label : $"{area}  ·  {label}";
+                    switch (c)
+                    {
+                        case ToggleButton toggle when LabelOf(toggle) is { } label:
+                            entries.Add(new PadMenuEntry(section, Named((toggle.IsChecked == true ? "☑ " : "☐ ") + label), c.IsEffectivelyEnabled, () => Press(toggle)));
+                            continue;
+                        case Button button when LabelOf(button) is { } label:
+                            entries.Add(new PadMenuEntry(section, Named(label), c.IsEffectivelyEnabled, () => Press(button)));
+                            continue;
+                        case TextBox or ComboBox or NumericUpDown when FieldLabel(c) is { } label:
+                            entries.Add(new PadMenuEntry(section, Named("→ " + label), c.IsEffectivelyEnabled, Later(() =>
+                            {
+                                _vm.Gamepad.EnterNavigation();
+                                FocusOn(c, frame: true);
+                            })));
+                            continue;
+                    }
+                }
+                if (child is TabControl { Name: "WorkspaceTabs" }) continue;
+                Walk(child);
+            }
+        }
+        Walk(_main);
+        return entries;
+    }
+
+    /// <summary>What a button says: its text, or for a one-glyph button (▲ ▼ ◀ ▶) the start of its tooltip.</summary>
+    private static string? LabelOf(Button button)
+    {
+        var text = button.Content as string
+                   ?? (button.Content as Visual)?.GetSelfAndVisualDescendants().OfType<TextBlock>().FirstOrDefault()?.Text
+                   ?? (button.Content as Panel)?.Children.OfType<TextBlock>().FirstOrDefault()?.Text;
+        text = text?.Trim();
+        if (!string.IsNullOrEmpty(text) && text.Length > 2) return text;
+        var tip = Short(ToolTip.GetTip(button) as string);
+        return tip ?? (string.IsNullOrEmpty(text) ? null : text);
+    }
+
+    /// <summary>What a field is for: the label before it and its watermark, else the start of its tooltip.</summary>
+    private static string? FieldLabel(Control field)
+    {
+        var parts = new List<string>();
+        if (field.GetVisualParent() is Panel panel)
+        {
+            var at = panel.Children.IndexOf(field);
+            for (var i = at - 1; i >= 0 && i >= at - 3; i--)
+            {
+                if (panel.Children[i] is TextBlock { Text: { Length: > 0 } t } block && (block.Classes.Contains("label") || block.Classes.Contains("eyebrow")))
+                {
+                    parts.Add(t.Trim());
+                    break;
+                }
+                if (panel.Children[i] is not TextBox) break;
+            }
+        }
+        if (field is TextBox { Watermark: { Length: > 0 } watermark }) parts.Add(watermark.TrimEnd('…'));
+        if (parts.Count > 0) return string.Join(" ", parts);
+        return Short(ToolTip.GetTip(field) as string);
+    }
+
+    private static string? Short(string? tip)
+    {
+        if (string.IsNullOrWhiteSpace(tip)) return null;
+        var end = tip.IndexOfAny(new[] { '(', ':', '.', '—' });
+        var text = (end > 3 ? tip[..end] : tip).Trim();
+        return text.Length > 56 ? text[..55].TrimEnd() + "…" : text;
+    }
+
+    // ------------------------------------------------------------------ what has focus, for the hints
+
+    public NavContext Context()
+    {
+        var focused = Focused();
+        if (ReferenceEquals(focused, _contextFor) && _contextLanguage == Language && focused is not null) return _context;
+        _contextFor = focused;
+        _contextLanguage = Language;
+        var dialog = ActiveWindow is not MainWindow;
+        if (focused is null) return _context = new NavContext(FocusKind.None, null, dialog);
+        FocusKind kind;
+        if (focused.FindAncestorOfType<DataGrid>(includeSelf: true) is { } grid)
+            kind = grid.Name == "IonTable" ? FocusKind.ReviewTable : FocusKind.List;
+        else if (focused is TextBox { IsReadOnly: false }) kind = FocusKind.Text;
+        else if (focused is ComboBox) kind = FocusKind.Choice;
+        else if (focused is ListBoxItem or TreeViewItem or MenuItem or ComboBoxItem) kind = FocusKind.List;
+        else if (focused is TabItem) kind = FocusKind.Tab;
+        else if (focused is ToggleButton) kind = FocusKind.Toggle;
+        else if (focused is Button) kind = FocusKind.Button;
+        else if (focused is Slider) kind = FocusKind.Slider;
+        else if (focused is ChartBase) kind = FocusKind.Chart;
+        else kind = FocusKind.Other;
+        return _context = new NavContext(kind, ZoneName(ZoneOf(focused)), dialog);
     }
 
     // ------------------------------------------------------------------ scrolling
@@ -350,6 +743,7 @@ public sealed class GamepadNavigator : IUiNavigator
 
     public void Pointer(GamepadState state, double dt)
     {
+        TickZone(dt);
         var window = ActiveWindow;
         var finger = state.Finger1.Down ? (state.Finger1.X, state.Finger1.Y) : ((double, double)?)null;
         var clickDown = state.IsDown(PadButton.TouchpadClick);
@@ -499,18 +893,54 @@ public sealed class GamepadNavigator : IUiNavigator
         {
             HideCursor();
             if (_highlight is not null) _highlight.IsVisible = false;
+            if (_zoneFrame is not null) _zoneFrame.IsVisible = false;
+            if (_zonePill is not null) _zonePill.IsVisible = false;
             return;
         }
         UpdateHighlight();
+        // navigation that starts with focus nowhere would start with nothing to see
+        Dispatcher.UIThread.Post(FocusDefault, DispatcherPriority.Background);
     }
 
-    /// <summary>A thick accent frame around the control that has focus: on a television, focus is the only cursor there is.</summary>
+    private IBrush Accent(Window window) =>
+        window.TryFindResource("OdAccent", window.ActualThemeVariant, out var found) && found is IBrush brush
+            ? brush
+            : new SolidColorBrush(Color.FromRgb(0x4f, 0x8f, 0xe8));
+
+    private static Transitions Glide(params AvaloniaProperty[] properties)
+    {
+        var transitions = new Transitions();
+        foreach (var p in properties)
+            transitions.Add(new DoubleTransition { Property = p, Duration = TimeSpan.FromMilliseconds(110), Easing = new CubicEaseOut() });
+        return transitions;
+    }
+
+    /// <summary>What the frame is drawn around: a table as a whole, a number box rather than the text box inside it.</summary>
+    private static Control HighlightTarget(Control focused) =>
+        (Control?)focused.FindAncestorOfType<DataGrid>(includeSelf: true)
+        ?? focused.FindAncestorOfType<NumericUpDown>()
+        ?? focused;
+
+    /// <summary>
+    /// A thick accent frame around the control that has focus: on a television, focus is the only
+    /// cursor there is. It glides from one control to the next rather than jumping, so the eye
+    /// follows where it went.
+    /// </summary>
     public void UpdateHighlight()
     {
         if (!_active) return;
         var window = ActiveWindow;
         var focused = Focused();
-        if (focused is null || focused.GetVisualRoot() != window || BoxOf(focused, window) is not { } b)
+        if (!ReferenceEquals(focused, _lastFocused))
+        {
+            _lastFocused = focused;
+            if (focused is not null && ZoneOf(focused) is { } zone)
+            {
+                _remembered.Remove(zone);
+                _remembered.Add(zone, new WeakReference<Control>(focused));
+            }
+        }
+        if (focused is null || focused.GetVisualRoot() != window || BoxOf(HighlightTarget(focused), window) is not { } b)
         {
             if (_highlight is not null) _highlight.IsVisible = false;
             return;
@@ -521,23 +951,93 @@ public sealed class GamepadNavigator : IUiNavigator
         _overlayWindow = window;
         _highlight ??= new Border
         {
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0, 120, 215)),
             BorderThickness = new Thickness(3),
-            CornerRadius = new CornerRadius(6),
+            CornerRadius = new CornerRadius(7),
             IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Top,
         };
-        if (_highlight.Parent is null) layer.Children.Add(_highlight);
+        var appearing = !_highlight.IsVisible || _highlight.Parent is null;
+        if (_highlight.Parent is null)
+        {
+            var accent = Accent(window);
+            _highlight.BorderBrush = accent;
+            var glow = accent is ISolidColorBrush solid ? solid.Color : Color.FromRgb(0x4f, 0x8f, 0xe8);
+            _highlight.BoxShadow = new BoxShadows(new BoxShadow { Blur = 14, Color = Color.FromArgb(150, glow.R, glow.G, glow.B) });
+            layer.Children.Add(_highlight);
+        }
+        // appearing, it is simply there; moving, it glides
+        _highlight.Transitions = appearing ? null : _glide ??= Glide(Canvas.LeftProperty, Canvas.TopProperty, Layoutable.WidthProperty, Layoutable.HeightProperty);
         _highlight.Width = b.Width + 8;
         _highlight.Height = b.Height + 8;
         Place(_highlight, new Point(b.X - 4, b.Y - 4));
         _highlight.IsVisible = true;
     }
 
+    private Transitions? _glide;
+
+    /// <summary>
+    /// Names the area focus has just entered, beside it, for a moment; a hop by trigger also outlines
+    /// the area, because the hop can cross the whole screen.
+    /// </summary>
+    private void Announce(Visual? zone, bool frame)
+    {
+        if (!_active || zone is null) return;
+        var window = ActiveWindow;
+        if (zone.GetVisualRoot() != window || BoxOf(zone, window) is not { } b) return;
+        if (!ReferenceEquals(_overlayWindow, window)) DetachOverlay();
+        var layer = OverlayLayer.GetOverlayLayer(window);
+        if (layer is null) return;
+        _overlayWindow = window;
+        var accent = Accent(window);
+        var name = ZoneName(zone);
+
+        _zoneFrame ??= new Border
+        {
+            BorderThickness = new Thickness(1.5),
+            CornerRadius = new CornerRadius(9),
+            IsHitTestVisible = false,
+            Opacity = 0.7,
+        };
+        if (_zoneFrame.Parent is null) layer.Children.Add(_zoneFrame);
+        _zoneFrame.BorderBrush = accent;
+        _zoneFrame.Width = Math.Max(0, Math.Min(b.Width, window.Bounds.Width - b.X) + 4);
+        _zoneFrame.Height = Math.Max(0, Math.Min(b.Height, window.Bounds.Height - b.Y) + 4);
+        Place(_zoneFrame, new Point(b.X - 2, b.Y - 2));
+        _zoneFrame.IsVisible = frame;
+
+        if (_zonePill is null)
+        {
+            _zonePillText = new TextBlock { FontSize = 12, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White };
+            _zonePill = new Border
+            {
+                Child = _zonePillText,
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(10, 3),
+                IsHitTestVisible = false,
+            };
+        }
+        if (_zonePill.Parent is null) layer.Children.Add(_zonePill);
+        _zonePill.Background = accent;
+        _zonePillText!.Text = name;
+        Place(_zonePill, new Point(Math.Max(4, b.X + 8), Math.Max(4, b.Y - 11)));
+        _zonePill.IsVisible = !string.IsNullOrEmpty(name);
+        _zoneShown = 1.3;
+    }
+
+    /// <summary>Takes the area's name away again once it has been read.</summary>
+    private void TickZone(double dt)
+    {
+        if (_zoneShown <= 0) return;
+        _zoneShown -= dt;
+        if (_zoneShown > 0) return;
+        if (_zoneFrame is not null) _zoneFrame.IsVisible = false;
+        if (_zonePill is not null) _zonePill.IsVisible = false;
+    }
+
     private void DetachOverlay()
     {
-        foreach (var c in new Control?[] { _highlight, _cursor })
+        foreach (var c in new Control?[] { _highlight, _cursor, _zoneFrame, _zonePill })
         {
             if (c?.Parent is Panel p) p.Children.Remove(c);
         }

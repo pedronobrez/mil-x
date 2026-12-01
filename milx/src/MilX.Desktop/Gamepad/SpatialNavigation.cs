@@ -14,7 +14,9 @@ public enum NavDirection { Up, Down, Left, Right }
 /// <summary>
 /// Where focus goes when a direction is pressed, the way a television interface decides it: among
 /// the controls lying in that direction, the one nearest along the direction, with sideways
-/// distance counting double so the move stays in its row or column. Pure geometry over rectangles,
+/// distance counting double so the move stays in its row or column. "In that direction" means
+/// wholly past the middle of where focus is: a comment box that spans the panel under a row of
+/// buttons is below them, not to the right of the first one. Pure geometry over rectangles,
 /// so it is tested without a window, and it depends on no layout container cooperating.
 /// </summary>
 public static class SpatialNavigation
@@ -32,22 +34,22 @@ public static class SpatialNavigation
             switch (direction)
             {
                 case NavDirection.Up:
-                    if (c.CenterY >= from.CenterY - 1 || c.Y >= from.Y) continue;
+                    if (c.Bottom > from.CenterY || c.Y >= from.Y) continue;
                     along = Math.Max(0, from.Y - c.Bottom);
                     across = Gap(from.X, from.Right, c.X, c.Right);
                     break;
                 case NavDirection.Down:
-                    if (c.CenterY <= from.CenterY + 1 || c.Bottom <= from.Bottom) continue;
+                    if (c.Y < from.CenterY || c.Bottom <= from.Bottom) continue;
                     along = Math.Max(0, c.Y - from.Bottom);
                     across = Gap(from.X, from.Right, c.X, c.Right);
                     break;
                 case NavDirection.Left:
-                    if (c.CenterX >= from.CenterX - 1 || c.X >= from.X) continue;
+                    if (c.Right > from.CenterX || c.X >= from.X) continue;
                     along = Math.Max(0, from.X - c.Right);
                     across = Gap(from.Y, from.Bottom, c.Y, c.Bottom);
                     break;
                 default:
-                    if (c.CenterX <= from.CenterX + 1 || c.Right <= from.Right) continue;
+                    if (c.X < from.CenterX || c.Right <= from.Right) continue;
                     along = Math.Max(0, c.X - from.Right);
                     across = Gap(from.Y, from.Bottom, c.Y, c.Bottom);
                     break;

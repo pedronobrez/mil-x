@@ -56,6 +56,13 @@ public enum GamepadAction
     NextWorkspace,
     PointerClick,
     PointerShiftClick,
+
+    // ---- both modes
+    /// <summary>Options: the menu of everything that can be done here — areas, the screen's own buttons, workspaces, menus.</summary>
+    OpenMenu,
+    /// <summary>L2 / R2 in navigation: focus hops to the previous / next area of the screen.</summary>
+    PreviousZone,
+    NextZone,
 }
 
 /// <summary>The two ways the controller is read: reviewing features, or driving the whole interface.</summary>
@@ -112,7 +119,7 @@ public static class ControllerMap
 
         new(PadButton.Create, false, GamepadAction.Undo, "Undo", "Desfazer"),
         new(PadButton.Create, true, GamepadAction.Redo, "Redo", "Refazer"),
-        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map · hold: navigation mode", "Mostrar este mapa · segurar: modo navegação"),
+        new(PadButton.Options, false, GamepadAction.OpenMenu, "Menu · hold: navigation mode", "Menu · segurar: modo navegação"),
         new(PadButton.Options, true, GamepadAction.SaveReview, "Save review", "Salvar revisão"),
         new(PadButton.Mute, false, GamepadAction.ToggleHaptics, "Vibration on/off", "Vibração liga/desliga"),
         new(PadButton.TouchpadClick, false, GamepadAction.TouchpadCommit, "Set window / keep measurement", "Fixar janela / guardar medida"),
@@ -126,7 +133,7 @@ public static class ControllerMap
     /// </summary>
     public static readonly IReadOnlyList<ButtonBinding> NavButtons = new ButtonBinding[]
     {
-        new(PadButton.Cross, false, GamepadAction.Activate, "Press / open / type into", "Apertar / abrir / digitar"),
+        new(PadButton.Cross, false, GamepadAction.Activate, "Press / open / type into · on the ion table: review", "Apertar / abrir / digitar · na tabela de íons: revisar"),
         new(PadButton.Circle, false, GamepadAction.Back, "Back / close", "Voltar / fechar"),
         new(PadButton.Square, false, GamepadAction.Erase, "Backspace · folder up", "Apagar · pasta acima"),
         new(PadButton.Square, true, GamepadAction.ContextMenu, "Context menu", "Menu de contexto"),
@@ -141,7 +148,7 @@ public static class ControllerMap
         new(PadButton.R1, false, GamepadAction.NextWorkspace, "Next workspace / tab", "Próximo workspace / aba"),
         new(PadButton.Create, false, GamepadAction.FocusNext, "Next control (Tab)", "Próximo controle (Tab)"),
         new(PadButton.Create, true, GamepadAction.FocusPrevious, "Previous control", "Controle anterior"),
-        new(PadButton.Options, false, GamepadAction.ToggleControllerWindow, "Show this map · hold: review mode", "Mostrar este mapa · segurar: modo revisão"),
+        new(PadButton.Options, false, GamepadAction.OpenMenu, "Menu · hold: review mode", "Menu · segurar: modo revisão"),
         new(PadButton.Mute, false, GamepadAction.ToggleHaptics, "Vibration on/off", "Vibração liga/desliga"),
         new(PadButton.TouchpadClick, false, GamepadAction.PointerClick, "Click at the cursor", "Clique no cursor"),
         new(PadButton.TouchpadClick, true, GamepadAction.PointerShiftClick, "⇧-click / ⇧-drag at the cursor", "⇧-clique / ⇧-arrastar no cursor"),
@@ -152,8 +159,8 @@ public static class ControllerMap
         new("L1", "Previous workspace · hold: second layer", "Workspace anterior · segurar: segunda camada"),
         new("LeftStick", "Jump focus to the nearest control", "Salta o foco para o controle mais próximo"),
         new("RightStick", "Scroll what is under focus", "Rola o que está sob o foco"),
-        new("L2", "Scroll up (pressure = speed)", "Rola para cima (pressão = velocidade)"),
-        new("R2", "Scroll down (pressure = speed)", "Rola para baixo (pressão = velocidade)"),
+        new("L2", "Previous area of the screen", "Área anterior da tela"),
+        new("R2", "Next area of the screen", "Próxima área da tela"),
         new("Touchpad", "Trackpad: one finger moves the cursor, click clicks, click held and moved drags",
                         "Trackpad: um dedo move o cursor, clique clica, clique segurado e movido arrasta"),
         new("LightBar", "White: navigation mode", "Branca: modo navegação"),
@@ -161,9 +168,9 @@ public static class ControllerMap
 
     public static readonly IReadOnlyList<AnalogBinding> Analog = new AnalogBinding[]
     {
-        new("L1", "Hold: second layer (grey labels)", "Segurar: segunda camada (rótulos cinza)"),
-        new("LeftStick", "← → pan retention time · ↑ ↓ panel pages", "← → desloca o RT · ↑ ↓ páginas de painéis"),
-        new("RightStick", "↑ ↓ browse features · ← → sample in focus", "↑ ↓ percorre features · ← → amostra em foco"),
+        new("L1", "Hold: second layer (grey labels) · with the sticks: the window's edges", "Segurar: segunda camada (rótulos cinza) · com os analógicos: as bordas da janela"),
+        new("LeftStick", "← → pan retention time · ↑ ↓ panel pages · L1: left edge of the window", "← → desloca o RT · ↑ ↓ páginas de painéis · L1: borda esquerda da janela"),
+        new("RightStick", "↑ ↓ browse features · ← → sample in focus · L1: right edge of the window", "↑ ↓ percorre features · ← → amostra em foco · L1: borda direita da janela"),
         new("L2", "Zoom out (pressure = speed)", "Zoom out (pressão = velocidade)"),
         new("R2", "Zoom in (pressure = speed)", "Zoom in (pressão = velocidade)"),
         new("Touchpad", "Peaks: two fingers draw the integration window · MS/MS, Isotopes: two fingers measure Δm/z",

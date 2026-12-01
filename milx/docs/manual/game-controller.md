@@ -27,7 +27,15 @@ pick it in System Settings ▸ Bluetooth. A USB-C cable works too and has the lo
 MIL-X reads controllers through **SDL2**, which it loads when it starts. Install it with
 `brew install sdl2`; an application bundle built on a Mac that has it carries its own copy. Without
 SDL2 everything else works as before and the controller window says what is missing. **View ▸ Game
-controller (DualSense)…**, or **Options** on the controller, opens that window.
+controller (DualSense)…**, or *Button map* in the controller's menu (**Options**), opens that window.
+
+## What the buttons do, on screen
+
+While a controller is connected a strip sits at the foot of the main window, as in a console game:
+the mode, the area focus is in, and what each button does *right now*. It changes with the control
+that has focus — ✕ reads *Press* on a button, *Type* on a field, *Review from here* on the ion
+table — and holding L1 swaps it for the second layer, so the chords are read off the screen rather
+than remembered.
 
 ## The map
 
@@ -48,7 +56,7 @@ cannot describe a layout the controller does not have. It follows the manual's l
 | R1 | Next evidence tab | Previous evidence tab |
 | L3 / R3 | Reset the retention view / zoom to the peaks | |
 | Create | Undo | Redo |
-| Options | Show the map (hold: navigation mode) | Save review |
+| Options | The menu (hold: navigation mode) | Save review |
 | Mute | Vibration on and off | |
 | Touchpad click | Set the window / keep the measurement | |
 
@@ -63,38 +71,76 @@ The analogue controls:
 - **Right stick** — up and down step through the features, faster the further it is pushed; left
   and right move the sample in focus.
 - **L2 / R2** — zoom out and in; the pressure is the speed.
+- **L1 held + the two sticks** — the two edges of the integration window, one under each thumb:
+  the left stick moves where it starts, the right stick where it ends. A light push moves a
+  thousandth of a minute at a time, a full push crosses the view; a tick marks each crossing of the
+  run's own borders and of the apex. The window is drawn on every panel and written to the
+  integration boxes as it moves, so **△** then applies exactly what is on screen to all samples —
+  or, L1 still held, to the sample in focus.
 
 
 ## Two modes: review and navigation
 
 The controller has two layouts. **Review mode** is the one above: a feature-by-feature pass through
 the ion table. **Navigation mode** drives the whole application — every workspace, every dialog,
-every field — with no mouse and no keyboard. Hold **Options** for a moment to switch; a tap of it
-still shows the map, which always draws the layout in use. MIL-X also switches by itself: entering
+every field — with no mouse and no keyboard. Hold **Options** for a moment to switch, or choose
+the first line of the menu; **✕ on the ion table** in navigation mode starts the review on the
+selected feature, the way pressing play would. MIL-X also switches by itself: entering
 the Analytics workspace with a result loaded starts review mode, leaving it starts navigation, and
 any dialog in front is always navigated. The light bar is white in navigation mode.
 
 Two things keep the review from being a place the controller cannot leave. In review mode
 **L1 + D-pad → / ←** goes to the next or previous workspace, which ends the review. And L1 / R1 in
 navigation mode pass *through* Analytics without starting the review: the controller stays a
-remote there until Options is held.
+remote there, with focus on the ion table, until ✕ is pressed on it or Options is held.
+
+### The menu (Options)
+
+A tap of **Options**, in either mode, opens one list of everything that can be done from where you
+are — what a pause menu is to a game:
+
+- **Now** — start or leave the review, save it, jump to the next unreviewed feature;
+- **Go to** — every area of the screen by name; choosing one puts focus in it;
+- **On this screen** — every button, switch and field of the workspace under its area's name. A
+  button is pressed from the list (a switch shows ☑ or ☐); a field (→) is jumped to;
+- **Workspaces**, the **controller**'s own switches (the button map, vibration), and every command
+  of the **menu bar** with its path, the recent projects included.
+
+✕ runs the line, ○ closes, **L1 / R1** jump from section to section; what cannot be done at the
+moment is shown dimmed and stepped over. The list is read off the window as it is, so it never
+offers something that is not there. In review mode this is how the toolbar is reached without
+leaving the review: Options, pick *Split isomer* or *Export reviewed table…*, and you are back on
+the feature.
+
+### Areas
+
+The screen is read as a handful of named **areas**, not as eighty loose controls: in Analytics,
+*Batch and export*, *Filters*, *Ion table*, *Verdict*, *Peak grid*, *Integration*, *Peak panels*
+and *Evidence*; in the other workspaces, each panel and band. **L2 / R2** hop to the previous and
+next area — its name shows beside it for a moment, with an outline — and each area remembers where
+focus was, so coming back lands where you left. The D-pad moves *inside* the area it is in and
+leaves it only when nothing lies further that way.
 
 | Control | Navigation mode |
 | --- | --- |
-| D-pad | the arrow goes to the control that uses it (a list, a table, a menu, a drop-down, a slider); anywhere else focus moves to the nearest control that way |
-| Left stick | always moves focus to the nearest control, which is how one leaves a list |
-| ✕ Cross | presses what has focus: a button, a check box, a tab, a list entry; opens a drop-down; on a text field, opens the on-screen keyboard |
+| D-pad | in a table or a list ↑ ↓ walk the rows, and leave it past the first and the last; everywhere else focus moves to the nearest control that way, inside the area first |
+| Left stick | always moves focus to the nearest control, whatever has it |
+| L2 / R2 | previous / next area of the screen |
+| ✕ Cross | presses what has focus: a button, a check box, a tab, a list entry; opens a drop-down; on a text field, opens the on-screen keyboard; on the ion table, starts the review |
 | ○ Circle | back: closes a drop-down, a menu, a dialog, a magnified panel |
 | □ Square | backspace in a text field, folder up in the file browser; **L1 + □** opens the context menu of what has focus (or of what is under the cursor) |
-| △ Triangle | every command of the menu bar in one list |
+| △ Triangle, Options | the menu |
 | L1 / R1 | previous / next workspace; in a dialog, its tabs. L1 tapped alone; held, it is the second layer |
 | Create | next control in reading order; **L1 + Create** the previous one |
-| Right stick, L2 / R2 | scroll what is under focus (or under the cursor) |
+| Right stick | scrolls what is under focus (or under the cursor); on a number box, turns the number |
 | Touchpad | a trackpad: one finger moves a cursor, a click clicks, a click held and moved drags; **L1 + click** is a ⇧-click, so a ⇧-drag across a peak panel draws an integration window as with the mouse |
 
-Focus is shown by a thick blue frame. Where it goes is decided by geometry, as on a television:
-among the controls on screen in the direction pressed, the nearest along that direction, with
-sideways distance counting double so a move stays in its row or column.
+Focus is shown by a thick glowing frame that glides from one control to the next. Where it goes is
+decided by geometry, as on a television: among the controls on screen wholly in the direction
+pressed, the nearest along that direction, with sideways distance counting double so a move stays
+in its row or column. Only what can be seen takes focus; a strip wider than the window (the
+filters) scrolls as focus walks along it. Passing over a drop-down or a number box never changes
+it: ✕ opens the one, the right stick turns the other.
 
 **Typing.** Cross on a text field opens a keyboard of buttons, with the Portuguese accents: the
 D-pad moves between keys, Cross types, Square erases, Circle cancels (the text goes back to what it
@@ -107,7 +153,7 @@ several may be chosen), Square goes up, the places — Home, Desktop, Documents,
 are at the end of the list, and a data folder such as an Agilent `.d` is chosen as a file. A save
 asks for its name through the keyboard. With the mouse, the usual panels come back.
 
-**Menus.** The menu bar is built for a pointer; Triangle lists all its commands instead, each with
+**Menus.** The menu bar is built for a pointer; the menu lists all its commands instead, each with
 its path, the ones unavailable at the moment shown and skipped, the recent projects included.
 
 What navigation mode does not reach: the macOS menu bar at the top of the screen and other
@@ -182,6 +228,7 @@ the status line.
   `libSDL2-2.0.0.dylib` ([[environment-variables]]).
 - **Buttons work but nothing vibrates over Bluetooth** — SDL needs 2.0.18 or later for the
   DualSense's wireless rumble; update it, or use the cable.
-- **Nothing happens at all** — the controller only acts in the Analytics workspace with a result
-  loaded, and only while MIL-X is the active application.
+- **Nothing happens at all** — the controller only acts while MIL-X is the active application, and
+  review mode only with a result loaded in Analytics. The strip at the foot of the window says which
+  mode it is in.
 - **To keep it off** — untick *Use the controller* in its window, or start with `MILX_GAMEPAD=0`.

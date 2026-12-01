@@ -15,7 +15,7 @@
 
   <DockPanel>
     <!-- toolbar -->
-    <Border DockPanel.Dock="Top" Classes="band">
+    <Border DockPanel.Dock="Top" Classes="band" views:Pad.Zone="Batch and export|Lote e exportação">
       <DockPanel>
         <!-- the buttons are docked first so the summary, which can be a sentence after a save,
              takes what is left and trims instead of drawing over them -->
@@ -53,7 +53,7 @@
     </Border>
 
     <!-- filter band -->
-    <Border DockPanel.Dock="Top" Classes="band" IsVisible="{Binding HasResults}">
+    <Border DockPanel.Dock="Top" Classes="band" IsVisible="{Binding HasResults}" views:Pad.Zone="Filters|Filtros">
       <DockPanel>
         <StackPanel x:Name="FilterCounts" DockPanel.Dock="Right" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
           <Border Classes="count" ToolTip.Tip="confirmed"><TextBlock Text="{Binding ConfirmedCount}" /></Border>
@@ -96,7 +96,7 @@
       <!-- ================= ion table ================= -->
       <!-- torn off into its own window, its column and the splitter collapse (see code-behind), so the
            peaks and the spectrum take the whole width rather than leaving a hole where it was -->
-      <views:IonTableView Grid.Column="0" x:Name="InlineIonTable" IsVisible="{Binding !IonTableDetached}" />
+      <views:IonTableView Grid.Column="0" x:Name="InlineIonTable" views:Pad.Zone="Ion table|Tabela de íons" IsVisible="{Binding !IonTableDetached}" />
 
       <GridSplitter Grid.Column="1" Classes="vertical" ResizeDirection="Columns" IsVisible="{Binding !IonTableDetached}" />
 
@@ -124,7 +124,7 @@
           </Border>
 
           <!-- verdict -->
-          <Border Grid.Row="1" Classes="panel" Padding="10,8" Margin="0,0,0,6">
+          <Border Grid.Row="1" Classes="panel" Padding="10,8" Margin="0,0,0,6" views:Pad.Zone="Verdict|Veredito">
             <StackPanel Spacing="6">
               <StackPanel Orientation="Horizontal" Spacing="4">
                 <Button Classes="tool strong" Content="Confirm ▸" Command="{Binding ConfirmAndNextCommand}" ToolTip.Tip="Tag Confirmed and move to the next feature (Alt+C)" />
@@ -148,7 +148,7 @@
           <Grid Grid.Row="2" RowDefinitions="1.15*,6,*">
             <Border Grid.Row="0" Classes="panel" Padding="6">
                 <DockPanel>
-                  <Border DockPanel.Dock="Top" Padding="0,0,0,6">
+                  <Border DockPanel.Dock="Top" Padding="0,0,0,6" views:Pad.Zone="Peak grid|Grade de picos">
                     <DockPanel>
                     <TextBlock Classes="eyebrow" Text="PEAKS" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip.Tip="The feature's chromatogram in every sample" />
                     <WrapPanel Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right">
@@ -165,7 +165,7 @@
                     </WrapPanel>
                     </DockPanel>
                   </Border>
-                  <Border DockPanel.Dock="Top" Classes="hairline-bottom" Padding="0,0,0,6" Margin="0,0,0,6">
+                  <Border DockPanel.Dock="Top" Classes="hairline-bottom" Padding="0,0,0,6" Margin="0,0,0,6" views:Pad.Zone="Integration|Integração">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                       <TextBlock Classes="eyebrow" Text="INTEGRATE" Margin="0,0,4,0" VerticalAlignment="Center" />
                       <TextBox x:Name="IntegrateFrom" Text="{Binding IntegrationFrom}" Watermark="from" Width="80" />
@@ -185,7 +185,7 @@
                       <TextBlock Classes="hint" Text="{Binding NoiseRegionLabel}" VerticalAlignment="Center" Margin="8,0,0,0" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                   </Border>
-                  <Panel>
+                  <Panel views:Pad.Zone="Peak panels|Painéis de pico">
                     <ItemsControl ItemsSource="{Binding Panels}">
                       <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -208,7 +208,7 @@
                 </DockPanel>
             </Border>
             <GridSplitter Grid.Row="1" Classes="horizontal" ResizeDirection="Rows" />
-            <Border Grid.Row="2" Classes="panel">
+            <Border Grid.Row="2" Classes="panel" views:Pad.Zone="Evidence|Evidência">
             <!--
               One set of evidence tabs, or two side by side: reading the mirror while watching the
               class statistics is a normal thing to want, and switching tabs between them is what

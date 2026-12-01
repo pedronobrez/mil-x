@@ -331,16 +331,47 @@ public class GamepadTests
     }
 
     [Fact]
-    public void A_tap_of_Options_shows_the_map_and_a_hold_switches_mode()
+    public void A_tap_of_Options_opens_the_menu_and_a_hold_switches_mode()
     {
         var m = new InputMapper();
         var tap = Hold(m, Press(PadButton.Options), 0.2);
         tap.AddRange(m.Update(GamepadState.Idle, 0.016).Actions);
-        Assert.Equal(new[] { GamepadAction.ToggleControllerWindow }, tap);
+        Assert.Equal(new[] { GamepadAction.OpenMenu }, tap);
 
         var hold = Hold(m, Press(PadButton.Options), 1.0);
         hold.AddRange(m.Update(GamepadState.Idle, 0.016).Actions);
         Assert.Equal(new[] { GamepadAction.ToggleMode }, hold);
+    }
+
+    [Fact]
+    public void In_navigation_a_trigger_pull_hops_one_area_and_does_not_repeat()
+    {
+        var m = new InputMapper { Mode = PadMode.Navigate };
+        var pulled = Hold(m, GamepadState.Idle with { R2 = 0.9 }, 1.0);
+        Assert.Equal(new[] { GamepadAction.NextZone }, pulled);
+        m.Update(GamepadState.Idle, 0.016);
+        // a light rest of the finger on the trigger is not a press
+        Assert.Empty(Hold(m, GamepadState.Idle with { L2 = 0.3 }, 0.5));
+        Assert.Equal(new[] { GamepadAction.PreviousZone }, m.Update(GamepadState.Idle with { L2 = 0.8 }, 0.016).Actions);
+    }
+
+    [Fact]
+    public void In_review_L1_turns_the_sticks_into_the_two_edges_of_the_window()
+    {
+        var m = new InputMapper();
+        m.Update(Press(PadButton.L1), 0.016);
+        var frame = m.Update(Press(PadButton.L1) with { LeftX = -1, RightX = 0.5 }, 0.016);
+        // no feature is stepped and the view is not panned while the edges are under the thumbs
+        Assert.Empty(frame.Actions);
+        Assert.Equal(0, frame.Pan);
+        Assert.Equal(-1, frame.EdgeLeft, 3);
+        Assert.InRange(frame.EdgeRight, 0.01, 0.15);   // half a push is a fraction of the speed: fine control
+
+        // without L1 the sticks are what they were
+        m.Update(GamepadState.Idle, 0.016);
+        frame = m.Update(GamepadState.Idle with { LeftX = -1 }, 0.016);
+        Assert.Equal(0, frame.EdgeLeft);
+        Assert.True(frame.Pan < 0);
     }
 
     [Fact]

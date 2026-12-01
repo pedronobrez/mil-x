@@ -27,7 +27,15 @@ escolha-o em Ajustes do Sistema ▸ Bluetooth. Um cabo USB-C também funciona, c
 O MIL-X lê controles pelo **SDL2**, que ele carrega ao iniciar. Instale com `brew install sdl2`;
 um bundle construído num Mac que o tenha leva a sua própria cópia. Sem o SDL2 todo o resto funciona
 como antes e a janela do controle diz o que falta. **View ▸ Game controller (DualSense)…**, ou
-**Options** no controle, abre essa janela.
+*Mapa dos botões* no menu do controle (**Options**), abre essa janela.
+
+## O que os botões fazem, na tela
+
+Enquanto há um controle conectado, uma faixa fica no pé da janela principal, como num jogo de
+console: o modo, a área em que o foco está e o que cada botão faz *agora*. Ela muda com o controle
+que tem o foco — ✕ diz *Apertar* num botão, *Digitar* num campo, *Revisar daqui* na tabela de
+íons — e segurar L1 a troca pela segunda camada, de modo que os acordes são lidos na tela em vez de
+decorados.
 
 ## O mapa
 
@@ -48,7 +56,7 @@ descrever um mapa que o controle não tem. Ele segue o idioma do manual.
 | R1 | Próxima aba de evidência | Aba de evidência anterior |
 | L3 / R3 | Restaurar a vista de RT / zoom nos picos | |
 | Create | Desfazer | Refazer |
-| Options | Mostrar o mapa (segurar: modo navegação) | Salvar revisão |
+| Options | O menu (segurar: modo navegação) | Salvar revisão |
 | Mute | Vibração liga e desliga | |
 | Clique do touchpad | Fixar a janela / guardar a medida | |
 
@@ -63,38 +71,77 @@ Os controles analógicos:
 - **Analógico direito** — cima e baixo percorrem as features, mais rápido quanto mais empurrado;
   esquerda e direita mudam a amostra em foco.
 - **L2 / R2** — zoom out e in; a pressão é a velocidade.
+- **L1 segurado + os dois analógicos** — as duas bordas da janela de integração, uma sob cada
+  polegar: o analógico esquerdo move onde ela começa, o direito onde termina. Um toque leve move um
+  milésimo de minuto por vez, o curso todo atravessa a vista; um "clique" tátil marca cada
+  cruzamento das bordas do próprio run e do ápice. A janela é desenhada em todos os painéis e
+  escrita nas caixas de integração enquanto se move, então **△** aplica exatamente o que está na
+  tela a todas as amostras — ou, com L1 ainda segurado, à amostra em foco.
 
 
 ## Dois modos: revisão e navegação
 
 O controle tem dois mapas. O **modo revisão** é o de cima: uma passada feature a feature pela tabela
 de íons. O **modo navegação** conduz a aplicação inteira — todo workspace, todo diálogo, todo campo
-— sem mouse e sem teclado. Segure **Options** por um instante para trocar; um toque nele continua
-mostrando o mapa, que sempre desenha o mapa em uso. O MIL-X também troca sozinho: entrar no
+— sem mouse e sem teclado. Segure **Options** por um instante para trocar, ou escolha a primeira
+linha do menu; **✕ na tabela de íons**, no modo navegação, inicia a revisão na feature selecionada,
+como apertar o play. O MIL-X também troca sozinho: entrar no
 workspace Analytics com um resultado carregado inicia o modo revisão, sair dele inicia a navegação,
 e qualquer diálogo à frente é sempre navegado. A barra de luz fica branca no modo navegação.
 
 Duas coisas impedem que a revisão vire um lugar de onde o controle não sai. No modo revisão,
 **L1 + direcional → / ←** vai ao workspace seguinte ou anterior, o que encerra a revisão. E L1 / R1
 no modo navegação *atravessam* o Analytics sem iniciar a revisão: o controle continua um controle
-remoto ali até Options ser segurado.
+remoto ali, com o foco na tabela de íons, até ✕ ser apertado nela ou Options ser segurado.
+
+### O menu (Options)
+
+Um toque em **Options**, em qualquer modo, abre uma lista só com tudo o que pode ser feito de onde
+você está — o que o menu de pausa é para um jogo:
+
+- **Agora** — iniciar ou sair da revisão, salvá-la, pular para a próxima feature não revisada;
+- **Ir para** — cada área da tela pelo nome; escolher uma põe o foco nela;
+- **Nesta tela** — cada botão, chave e campo do workspace sob o nome da sua área. Um botão é
+  apertado pela lista (uma chave mostra ☑ ou ☐); um campo (→) recebe o foco;
+- **Workspaces**, as chaves do próprio **controle** (o mapa dos botões, a vibração) e todos os
+  comandos da **barra de menus** com o seu caminho, os projetos recentes incluídos.
+
+✕ executa a linha, ○ fecha, **L1 / R1** pulam de seção em seção; o que não pode ser feito no
+momento aparece esmaecido e é pulado. A lista é lida da janela como ela está, então nunca oferece
+o que não existe. No modo revisão é assim que a barra de ferramentas é alcançada sem sair da
+revisão: Options, escolha *Split isomer* ou *Export reviewed table…*, e você está de volta na
+feature.
+
+### Áreas
+
+A tela é lida como um punhado de **áreas** com nome, não como oitenta controles soltos: no
+Analytics, *Lote e exportação*, *Filtros*, *Tabela de íons*, *Veredito*, *Grade de picos*,
+*Integração*, *Painéis de pico* e *Evidência*; nos outros workspaces, cada painel e cada faixa.
+**L2 / R2** saltam para a área anterior e a seguinte — o nome aparece ao lado dela por um instante,
+com um contorno — e cada área lembra onde o foco estava, então voltar cai onde você saiu. O
+direcional se move *dentro* da área em que está e só sai dela quando não há mais nada naquela
+direção.
 
 | Controle | Modo navegação |
 | --- | --- |
-| Direcional | a seta vai para o controle que a usa (uma lista, uma tabela, um menu, um drop-down, um slider); em qualquer outro lugar o foco vai para o controle mais próximo naquela direção |
-| Analógico esquerdo | sempre move o foco para o controle mais próximo, que é como se sai de uma lista |
-| ✕ Xis | aperta o que tem o foco: um botão, uma caixa de seleção, uma aba, um item de lista; abre um drop-down; num campo de texto, abre o teclado na tela |
+| Direcional | numa tabela ou lista ↑ ↓ percorrem as linhas, e saem dela depois da primeira e da última; em qualquer outro lugar o foco vai para o controle mais próximo naquela direção, primeiro dentro da área |
+| Analógico esquerdo | sempre move o foco para o controle mais próximo, tenha o foco o que tiver |
+| L2 / R2 | área anterior / seguinte da tela |
+| ✕ Xis | aperta o que tem o foco: um botão, uma caixa de seleção, uma aba, um item de lista; abre um drop-down; num campo de texto, abre o teclado na tela; na tabela de íons, inicia a revisão |
 | ○ Círculo | voltar: fecha um drop-down, um menu, um diálogo, um painel ampliado |
 | □ Quadrado | apaga num campo de texto, sobe uma pasta no navegador de arquivos; **L1 + □** abre o menu de contexto do que tem o foco (ou do que está sob o cursor) |
-| △ Triângulo | todos os comandos da barra de menus numa lista |
+| △ Triângulo, Options | o menu |
 | L1 / R1 | workspace anterior / seguinte; num diálogo, as suas abas. L1 tocado sozinho; segurado, é a segunda camada |
 | Create | próximo controle na ordem de leitura; **L1 + Create** o anterior |
-| Analógico direito, L2 / R2 | rolam o que está sob o foco (ou sob o cursor) |
+| Analógico direito | rola o que está sob o foco (ou sob o cursor); numa caixa de número, gira o número |
 | Touchpad | um trackpad: um dedo move um cursor, um clique clica, um clique segurado e movido arrasta; **L1 + clique** é um ⇧-clique, então um ⇧-arrastar num painel de pico desenha uma janela de integração como com o mouse |
 
-O foco aparece como uma moldura azul grossa. Para onde ele vai é decidido pela geometria, como numa
-televisão: entre os controles na tela na direção apertada, o mais próximo ao longo dela, com a
-distância lateral contando em dobro para que o movimento fique na sua linha ou coluna.
+O foco aparece como uma moldura grossa e luminosa que desliza de um controle ao outro. Para onde ele
+vai é decidido pela geometria, como numa televisão: entre os controles na tela que estão por inteiro
+na direção apertada, o mais próximo ao longo dela, com a distância lateral contando em dobro para
+que o movimento fique na sua linha ou coluna. Só o que se vê recebe foco; uma faixa mais larga que a
+janela (os filtros) rola conforme o foco anda por ela. Passar por um drop-down ou por uma caixa de
+número nunca muda o valor: ✕ abre o primeiro, o analógico direito gira a segunda.
 
 **Digitar.** Xis num campo de texto abre um teclado de botões, com os acentos do português: o
 direcional move entre as teclas, Xis digita, Quadrado apaga, Círculo cancela (o texto volta ao que
@@ -108,7 +155,7 @@ Documents, Downloads, Volumes — estão no fim da lista, e uma pasta de dados c
 escolhida como arquivo. Um salvamento pede o nome pelo teclado. Com o mouse, os painéis de sempre
 voltam.
 
-**Menus.** A barra de menus é feita para um ponteiro; Triângulo lista todos os seus comandos, cada
+**Menus.** A barra de menus é feita para um ponteiro; o menu lista todos os seus comandos, cada
 um com o seu caminho, os indisponíveis no momento mostrados e pulados, os projetos recentes
 incluídos.
 
@@ -184,7 +231,7 @@ status.
   para `libSDL2-2.0.0.dylib` ([[environment-variables]]).
 - **Os botões funcionam mas nada vibra pelo Bluetooth** — o SDL precisa da 2.0.18 ou mais nova para
   a vibração sem fio do DualSense; atualize, ou use o cabo.
-- **Nada acontece** — o controle só age no workspace Analytics com um resultado carregado, e só
-  enquanto o MIL-X é a aplicação ativa.
+- **Nada acontece** — o controle só age enquanto o MIL-X é a aplicação ativa, e o modo revisão só
+  com um resultado carregado no Analytics. A faixa no pé da janela diz em que modo ele está.
 - **Para mantê-lo desligado** — desmarque *Usar o controle* na sua janela, ou inicie com
   `MILX_GAMEPAD=0`.

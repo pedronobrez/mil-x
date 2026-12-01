@@ -1,0 +1,183 @@
+using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
+using MilX.Desktop.Gamepad;
+using MilX.Desktop.Services;
+using MilX.Desktop.ViewModels;
+using MilX.Desktop.Views;
+using Xunit;
+
+namespace MilX.Desktop.Tests;
+
+/// <summary>
+/// The controller on the real Analytics screen: the areas the triggers hop between, a D-pad that
+/// leaves the table, the menu that reaches every button, and the hints under the window.
+/// </summary>
+public class GamepadNavigationTests
+{
+    private static (MainWindowViewModel Vm, MainWindow Window, GamepadNavigator Nav, string Folder) Open()
+    {
+        var vm = new MainWindowViewModel(new SettingsService(), new NoDialogs(), new NoMessages());
+        var folder = ReviewWorkspaceTests.LoadSessionInto(vm.Analytics);
+        var window = new MainWindow { DataContext = vm, Width = 1500, Height = 950 };
+        window.Show();
+        vm.SelectedWorkspace = 1;
+        vm.Analytics.SelectedRow = vm.Analytics.IonRows[0];
+        Dispatcher.UIThread.RunJobs();
+        vm.Gamepad.EnterNavigation();
+        Dispatcher.UIThread.RunJobs();
+        return (vm, window, Assert.IsType<GamepadNavigator>(vm.Gamepad.Navigator), folder);
+    }
+
+    private static void Close(MainWindow window, string folder)
+    {
+        window.Close();
+        try { Directory.Delete(folder, true); } catch { }
+    }
+
+    private static MappedFrame Frame(params GamepadAction[] actions)
+    {
+        var frame = new MappedFrame();
+        frame.Actions.AddRange(actions);
+        return frame;
+    }
+
+    [AvaloniaFact]
+    public void Navigation_starts_on_the_ion_table_and_the_triggers_go_round_every_area()
+    {
+        var (vm, window, nav, folder) = Open();
+        var pt = vm.Gamepad.Language == "pt";
+        Assert.Equal(FocusKind.ReviewTable, nav.Context().Kind);
+
+        var seen = new List<string?>();
+        for (var i = 0; i < 12; i++)
+        {
+            Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.NextZone));
+            seen.Add(nav.Context().Zone);
+            if (nav.Context().Kind == FocusKind.ReviewTable) break;
+        }
+        // all the way round, back where it started, through the places a reviewer needs
+        Assert.Equal(FocusKind.ReviewTable, nav.Context().Kind);
+        foreach (var area in pt
+                     ? new[] { "Veredito", "Integração", "Evidência", "Filtros", "Lote e exportação", "Grade de picos" }
+                     : new[] { "Verdict", "Integration", "Evidence", "Filters", "Batch and export", "Peak grid" })
+            Assert.Contains(area, seen);
+        Assert.Equal(seen.Count, seen.Distinct().Count());
+
+        // and back again the other way lands on the same neighbour
+        nav.Do(GamepadAction.NextZone);
+        var next = nav.Context().Zone;
+        nav.Do(GamepadAction.PreviousZone);
+        nav.Do(GamepadAction.NextZone);
+        Assert.Equal(next, nav.Context().Zone);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void The_dpad_walks_the_rows_of_the_table_and_leaves_it_sideways()
+    {
+        var (vm, window, nav, folder) = Open();
+        var first = vm.Analytics.SelectedRow;
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowDown));
+        Assert.NotSame(first, vm.Analytics.SelectedRow);
+        Assert.Equal(FocusKind.ReviewTable, nav.Context().Kind);
+
+        // right does not walk the cells: it goes to what is beside the table
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowRight));
+        Assert.NotEqual(FocusKind.ReviewTable, nav.Context().Kind);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void The_dpad_stays_in_its_area_while_something_lies_that_way()
+    {
+        var (vm, window, nav, folder) = Open();
+        var verdict = vm.Gamepad.Language == "pt" ? "Veredito" : "Verdict";
+        for (var i = 0; i < 12 && nav.Context().Zone != verdict; i++) nav.Do(GamepadAction.NextZone);
+        Assert.Equal(verdict, nav.Context().Zone);
+        // along the row of tag buttons, never out of it
+        for (var i = 0; i < 4; i++)
+        {
+            Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowRight));
+            Assert.Equal(verdict, nav.Context().Zone);
+        }
+        // the comment box spans the panel below the buttons: it is down, not right
+        Assert.IsType<Avalonia.Controls.Button>(window.FocusManager?.GetFocusedElement());
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowDown));
+        Assert.IsType<Avalonia.Controls.TextBox>(window.FocusManager?.GetFocusedElement());
+        Assert.Equal(verdict, nav.Context().Zone);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void Cross_on_the_ion_table_starts_the_review_and_the_hints_follow()
+    {
+        var (vm, window, _, folder) = Open();
+        var pt = vm.Gamepad.Language == "pt";
+        vm.Gamepad.HandleFrame(Frame(), 0.016);
+        Assert.StartsWith(pt ? "NAVEGAÇÃO" : "NAVIGATION", vm.Gamepad.HintTitle);
+        Assert.Contains(vm.Gamepad.Hints, h => h.Glyph == "✕" && h.Text == (pt ? "Revisar daqui" : "Review from here"));
+        Assert.Contains(vm.Gamepad.Hints, h => h.Glyph == "L2 R2");
+
+        vm.Gamepad.HandleFrame(Frame(GamepadAction.Activate), 0.016);
+        Assert.Equal(PadMode.Review, vm.Gamepad.Mode);
+        Assert.Equal(pt ? "REVISÃO" : "REVIEW", vm.Gamepad.HintTitle);
+        var confirm = ControllerMap.Find(PadButton.Cross, false)!;
+        Assert.Contains(vm.Gamepad.Hints, h => h.Glyph == "✕" && h.Text == (pt ? confirm.Pt : confirm.En));
+
+        // holding L1 shows the second layer instead of asking for it to be remembered
+        vm.Gamepad.HandleFrame(new MappedFrame { L1Held = true }, 0.016);
+        var tag = ControllerMap.Find(PadButton.Cross, true)!;
+        Assert.Contains(vm.Gamepad.Hints, h => h.Glyph == "✕" && h.Text == (pt ? tag.Pt : tag.En));
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void The_menu_lists_the_areas_and_presses_the_buttons_of_the_screen()
+    {
+        var (vm, window, nav, folder) = Open();
+        var pt = vm.Gamepad.Language == "pt";
+        var entries = nav.MenuEntries();
+
+        // every area by name, to jump to
+        var goTo = entries.Where(e => e.Section == (pt ? "Ir para" : "Go to")).Select(e => e.Label).ToList();
+        Assert.Contains(pt ? "Tabela de íons" : "Ion table", goTo);
+        Assert.Contains(pt ? "Integração" : "Integration", goTo);
+
+        // the screen's own buttons, under their area, and the menu bar after them
+        var screen = entries.Where(e => e.Section == (pt ? "Nesta tela" : "On this screen")).ToList();
+        Assert.Contains(screen, e => e.Label.EndsWith("Process batch", StringComparison.Ordinal));
+        Assert.Contains(screen, e => e.Label.EndsWith("Split isomer", StringComparison.Ordinal));
+        Assert.Contains(screen, e => e.Label.Contains("Same Y", StringComparison.Ordinal));
+        Assert.DoesNotContain(screen, e => string.IsNullOrWhiteSpace(e.Label));
+        Assert.Contains(entries, e => e.Section == "Menus" && e.Label.StartsWith("File", StringComparison.Ordinal));
+
+        // running one presses the button
+        var before = vm.Analytics.ConfirmedCount;
+        screen.First(e => e.Label.EndsWith("Confirm ▸", StringComparison.Ordinal)).Run();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(before + 1, vm.Analytics.ConfirmedCount);
+
+        // and "go to" hands the controller to navigation, in that area
+        vm.Gamepad.EnterReview();
+        entries.First(e => e.Section == (pt ? "Ir para" : "Go to") && e.Label == (pt ? "Integração" : "Integration")).Run();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(PadMode.Navigate, vm.Gamepad.Mode);
+        Assert.Equal(pt ? "Integração" : "Integration", nav.Context().Zone);
+        Close(window, folder);
+    }
+
+    private sealed class NoDialogs : IFileDialogService
+    {
+        public Task<IReadOnlyList<string>> PickFilesAsync(string title, IReadOnlyList<string> patterns, bool allowMultiple, string? startFolder = null)
+            => Task.FromResult<IReadOnlyList<string>>(Array.Empty<string>());
+        public Task<string?> PickFolderAsync(string title, string? startFolder = null) => Task.FromResult<string?>(null);
+        public Task<string?> SaveFileAsync(string title, string suggestedName, string extension, string? startFolder = null) => Task.FromResult<string?>(null);
+    }
+
+    private sealed class NoMessages : IMessageService
+    {
+        public Task<DiscardChoice> ConfirmDiscardAsync(string question) => Task.FromResult(DiscardChoice.Discard);
+        public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
+        public Task<bool> ConfirmAsync(string title, string message, string okLabel = "OK") => Task.FromResult(true);
+    }
+}

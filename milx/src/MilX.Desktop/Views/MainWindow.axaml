@@ -155,6 +155,9 @@
       </DockPanel>
     </Border>
 
+    <!-- what the controller's buttons do right now; only there while a controller is connected -->
+    <views:GamepadHintBar DockPanel.Dock="Bottom" DataContext="{Binding Gamepad}" />
+
     <!-- log panel -->
     <Border DockPanel.Dock="Bottom" Classes="hairline-top" IsVisible="{Binding ShowLog}" Height="170" Background="{DynamicResource OdSurface}">
       <DockPanel>
@@ -185,7 +188,7 @@
           </Border>
           <TextBlock Classes="muted" Text="{Binding ProjectName}" VerticalAlignment="Center" />
         </StackPanel>
-        <TabControl x:Name="WorkspaceTabs" SelectedIndex="{Binding SelectedWorkspace, Mode=TwoWay}" Margin="6,0,0,0">
+        <TabControl x:Name="WorkspaceTabs" views:Pad.Zone="Workspaces" SelectedIndex="{Binding SelectedWorkspace, Mode=TwoWay}" Margin="6,0,0,0">
           <TabItem Header="Explorer" />
           <TabItem Header="Analytics" />
           <TabItem Header="Method" />
