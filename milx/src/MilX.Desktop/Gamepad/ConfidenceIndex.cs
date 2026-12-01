@@ -83,4 +83,22 @@ public static class ConfidenceIndex
         byte L(double p, double q) => (byte)Math.Round(p + (q - p) * t);
         return (L(a.r, z.r), L(a.g, z.g), L(a.b, z.b));
     }
+
+    /// <summary>How bright the scale is shown on a feature with no verdict yet, against a verdict's full colour.</summary>
+    public const double UnreviewedBrightness = 0.45;
+
+    /// <summary>
+    /// The scale's colour for a feature the analyst has not judged: the same hue, dimmer. Its two ends
+    /// are red and green as well, and at full brightness a low confidence could not be told from a
+    /// misannotation, nor a high one from a confirmation.
+    /// </summary>
+    public static (byte R, byte G, byte B) Unreviewed(double v)
+    {
+        var (r, g, b) = Colour(v);
+        byte D(byte c) => (byte)Math.Round(c * UnreviewedBrightness);
+        return (D(r), D(g), D(b));
+    }
+
+    /// <summary>The analyst's verdict, which overrides the scale: pure green for confirmed, pure red for misannotation.</summary>
+    public static (byte R, byte G, byte B) VerdictColour(bool confirmed) => confirmed ? ((byte)0, (byte)255, (byte)0) : ((byte)255, (byte)0, (byte)0);
 }

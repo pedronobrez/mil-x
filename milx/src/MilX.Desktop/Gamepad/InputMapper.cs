@@ -151,6 +151,8 @@ public sealed class InputMapper
             if (state.R2 >= TriggerPress && _last.R2 < TriggerPress) frame.Actions.Add(GamepadAction.NextZone);
             frame.Finger1 = state.Finger1;
             frame.Finger2 = state.Finger2;
+            frame.TwoFingersBegan = state.FingerCount == 2 && _last.FingerCount != 2;
+            frame.TwoFingersEnded = state.FingerCount != 2 && _last.FingerCount == 2;
             _last = state;
             return frame;
         }

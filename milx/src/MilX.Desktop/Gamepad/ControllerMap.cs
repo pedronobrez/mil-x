@@ -161,8 +161,8 @@ public static class ControllerMap
         new("RightStick", "Scroll what is under focus", "Rola o que está sob o foco"),
         new("L2", "Previous area of the screen", "Área anterior da tela"),
         new("R2", "Next area of the screen", "Próxima área da tela"),
-        new("Touchpad", "Trackpad: one finger moves the cursor, click clicks, click held and moved drags",
-                        "Trackpad: um dedo move o cursor, clique clica, clique segurado e movido arrasta"),
+        new("Touchpad", "Trackpad: one finger moves the cursor, click clicks, click held and moved drags · on Analytics, two fingers start the review",
+                        "Trackpad: um dedo move o cursor, clique clica, clique segurado e movido arrasta · em Analytics, dois dedos iniciam a revisão"),
         new("LightBar", "White: navigation mode", "Branca: modo navegação"),
     };
 
@@ -175,7 +175,7 @@ public static class ControllerMap
         new("R2", "Zoom in (pressure = speed)", "Zoom in (pressão = velocidade)"),
         new("Touchpad", "Peaks: two fingers draw the integration window · MS/MS, Isotopes: two fingers measure Δm/z",
                         "Picos: dois dedos desenham a janela de integração · MS/MS, Isótopos: dois dedos medem Δm/z"),
-        new("LightBar", "Colour = confidence in the annotation (red → green)", "Cor = confiança na anotação (vermelho → verde)"),
+        new("LightBar", "Dim: confidence in the annotation (red → green) · bright green / red: your verdict", "Fraca: confiança na anotação (vermelho → verde) · verde / vermelho forte: seu veredito"),
     };
 
     public static IReadOnlyList<ButtonBinding> ButtonsFor(PadMode mode) => mode == PadMode.Navigate ? NavButtons : Buttons;

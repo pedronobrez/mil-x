@@ -185,11 +185,15 @@ incluídos.
 O que o modo navegação não alcança: a barra de menus do macOS no topo da tela e outras aplicações.
 Tudo dentro das janelas do MIL-X é alcançável.
 
-## A barra de luz: confiança, não veredito
+## A barra de luz: confiança, depois o veredito
 
-A barra de luz mostra o quanto a anotação da feature selecionada merece crédito, do vermelho ao
-verde passando pelo âmbar. Ela não mostra a tag que você deu: está ali para dizer onde olhar antes
-de decidir. A janela do controle mostra o número e as suas partes.
+Antes de você julgar uma feature, a barra de luz mostra o quanto a anotação merece crédito, do
+vermelho ao verde passando pelo âmbar, com menos da metade do brilho: está ali para dizer onde
+olhar antes de decidir. Depois que a feature recebe um veredito, ele toma a barra com brilho
+total — verde puro para **confirmada**, vermelho puro para **anotação errada** — seja dado pelo
+controle, pelo teclado ou pelo mouse. As tags mais brandas (baixa qualidade, coeluição,
+sobreanotação) não mudam a cor. Desfeito o veredito, a cor da confiança volta. A janela do controle
+mostra o número, as suas partes e o veredito.
 
 O índice multiplica duas metades. A metade da **anotação** é como o nome foi obtido — um match
 espectral completo, uma sugestão de score baixo, só a massa, ou nada — escalada pelo score total do
@@ -222,7 +226,8 @@ A intensidade é ajustada na janela do controle; **Mute** no controle liga e des
 
 ## Desenhando uma janela de integração com dois dedos
 
-Com os painéis de pico na tela, ponha dois dedos no touchpad. A largura do touchpad representa a
+Com os painéis de pico na tela, ponha dois dedos no touchpad. No modo navegação, em Analytics,
+isso já inicia a revisão, porque dois dedos nunca são o cursor. A largura do touchpad representa a
 faixa de retenção que a amostra em foco mostra, então o dedo da esquerda é o início da janela e o da
 direita o fim, e uma janela tracejada marcada *touchpad* os acompanha em todos os painéis. Um
 "clique" tátil marca cada cruzamento das bordas do próprio run e do ápice. **Clique** no touchpad

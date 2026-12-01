@@ -73,6 +73,29 @@ public class GamepadWorkspaceTests
         Assert.Equal(PadMode.Review, vm.Gamepad.Mode);
     }
 
+    [AvaloniaFact]
+    public void Two_fingers_on_Analytics_in_navigation_start_the_review()
+    {
+        var vm = WithResults();
+        vm.SelectedWorkspace = 0;
+        vm.Gamepad.HandleFrame(Frame(GamepadAction.NextWorkspace), 0.016);
+        Assert.Equal(PadMode.Navigate, vm.Gamepad.Mode);
+
+        var two = new MappedFrame
+        {
+            Finger1 = new TouchFinger(true, 0.3, 0.5),
+            Finger2 = new TouchFinger(true, 0.6, 0.5),
+            TwoFingersBegan = true,
+        };
+        vm.Gamepad.HandleFrame(two, 0.016);
+        Assert.Equal(PadMode.Review, vm.Gamepad.Mode);
+
+        // anywhere else two fingers change nothing
+        vm.SelectedWorkspace = 3;
+        vm.Gamepad.HandleFrame(two, 0.016);
+        Assert.Equal(PadMode.Navigate, vm.Gamepad.Mode);
+    }
+
     /// <summary>What Views/GamepadNavigator does with L1 and R1 in the main window.</summary>
     private sealed class StepsWorkspaces : IUiNavigator
     {

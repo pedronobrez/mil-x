@@ -567,6 +567,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
         }
         else if (e.PropertyName == nameof(AnalyticsViewModel.SelectedRow))
         {
+            WatchVerdict(Analytics.SelectedRow);
             UpdateConfidence();
             if (_padNavigating && Analytics.SelectedRow is not null)
             {
@@ -584,7 +585,27 @@ public sealed partial class GamepadViewModel : ViewModelBase
         }
     }
 
-    /// <summary>Recolours the light bar for the selected feature.</summary>
+    private SpotRowViewModel? _verdictRow;
+
+    /// <summary>The verdict can also be given with the mouse or the keyboard: the bar follows it whoever gives it.</summary>
+    private void WatchVerdict(SpotRowViewModel? row)
+    {
+        if (ReferenceEquals(row, _verdictRow)) return;
+        if (_verdictRow is not null) _verdictRow.PropertyChanged -= OnVerdictChanged;
+        _verdictRow = row;
+        if (row is not null) row.PropertyChanged += OnVerdictChanged;
+    }
+
+    private void OnVerdictChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(SpotRowViewModel.IsConfirmed) or nameof(SpotRowViewModel.IsRejected)) UpdateConfidence();
+    }
+
+    /// <summary>
+    /// Recolours the light bar for the selected feature: the analyst's verdict when there is one
+    /// (confirmed or misannotation, in full green or full red), else the confidence index, held
+    /// dimmer so that a verdict is never mistaken for one end of the scale.
+    /// </summary>
     private void UpdateConfidence()
     {
         if (Mode == PadMode.Navigate)
@@ -609,8 +630,15 @@ public sealed partial class GamepadViewModel : ViewModelBase
         var band = Language == "pt" ? c.Band switch { "high" => "alta", "medium" => "média", _ => "baixa" } : c.Band;
         ConfidenceText = (Language == "pt" ? "Confiança " : "Confidence ") + $"{c.Value.ToString("0.00", CultureInfo.InvariantCulture)} ({band})";
         ConfidenceFactors = string.Join("\n", c.Factors.Select(f => $"{f.Name} {f.Value.ToString("0.00", CultureInfo.InvariantCulture)} — {f.Note}"));
+        var verdict = Analytics.SelectedRow is { } row ? (row.IsConfirmed ? true : row.IsRejected ? false : (bool?)null) : null;
+        if (verdict is { } confirmed)
+        {
+            ConfidenceText += Language == "pt"
+                ? (confirmed ? " · veredito: confirmada" : " · veredito: anotação errada")
+                : (confirmed ? " · verdict: confirmed" : " · verdict: misannotation");
+        }
         if (Mode == PadMode.Navigate) return;
-        var (r, g, b) = ConfidenceIndex.Colour(c.Value);
+        var (r, g, b) = verdict is { } v ? ConfidenceIndex.VerdictColour(v) : ConfidenceIndex.Unreviewed(c.Value);
         LightColor = Color.FromRgb(r, g, b);
         _service?.Device.SetLightBar(r, g, b);
     }
@@ -669,6 +697,15 @@ public sealed partial class GamepadViewModel : ViewModelBase
             });
         }
         if (frame.ScrollX != 0 || frame.ScrollY != 0) Navigator?.Scroll(frame.ScrollX, frame.ScrollY, dt);
+        // Two fingers are never the cursor. With a result on screen they are the review's own gesture
+        // (the integration window, the Δm/z ruler), so they start the review instead of being lost.
+        if (frame.TwoFingersBegan && ReviewOnScreen && Analytics.HasResults && !DialogInFront())
+        {
+            Mode = PadMode.Review;
+            LastAction = ModeText;
+            Touch(frame);
+            return;
+        }
         Navigator?.Pointer(raw, dt);
     }
 

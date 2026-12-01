@@ -126,6 +126,25 @@ public class GamepadTests
     }
 
     [Fact]
+    public void Two_fingers_are_reported_in_navigation_mode_as_well()
+    {
+        var m = new InputMapper { Mode = PadMode.Navigate };
+        var two = GamepadState.Idle with { Finger1 = new TouchFinger(true, 0.2, 0.5), Finger2 = new TouchFinger(true, 0.7, 0.5) };
+        Assert.True(m.Update(two, 0.016).TwoFingersBegan);
+        Assert.False(m.Update(two, 0.016).TwoFingersBegan);
+        Assert.True(m.Update(GamepadState.Idle, 0.016).TwoFingersEnded);
+    }
+
+    [Fact]
+    public void A_verdict_is_brighter_than_either_end_of_the_confidence_scale()
+    {
+        Assert.Equal(((byte)0, (byte)255, (byte)0), ConfidenceIndex.VerdictColour(true));
+        Assert.Equal(((byte)255, (byte)0, (byte)0), ConfidenceIndex.VerdictColour(false));
+        Assert.True(ConfidenceIndex.Unreviewed(1).G < 128);
+        Assert.True(ConfidenceIndex.Unreviewed(0).R < 128);
+    }
+
+    [Fact]
     public void Two_fingers_beginning_and_ending_are_reported()
     {
         var m = new InputMapper();

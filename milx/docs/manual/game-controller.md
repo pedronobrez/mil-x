@@ -181,11 +181,15 @@ its path, the ones unavailable at the moment shown and skipped, the recent proje
 What navigation mode does not reach: the macOS menu bar at the top of the screen and other
 applications. Everything inside MIL-X's windows is reachable.
 
-## The light bar: confidence, not the verdict
+## The light bar: confidence, then the verdict
 
-The light bar shows how much the selected feature's annotation deserves to be believed, from red
-through amber to green. It does not show the tag you gave it: it is there to say where to look
-before deciding. The controller window shows the number and its parts.
+Before you have judged a feature, the light bar shows how much its annotation deserves to be
+believed, from red through amber to green, at less than half brightness: it is there to say where
+to look before deciding. Once the feature has a verdict, the verdict takes the bar over at full
+brightness — pure green for **confirmed**, pure red for **misannotation** — whoever gave it, the
+controller, the keyboard or the mouse. The softer tags (low quality, coelution, overannotation) do
+not change the colour. Undo the verdict and the confidence colour comes back. The controller window
+shows the number, its parts and the verdict.
 
 The index multiplies two halves. The **annotation** half is how the name was reached — a full
 spectral match, a low-score suggestion, a mass alone, or nothing — scaled by MS-DIAL's total score,
@@ -218,7 +222,8 @@ The strength is set in the controller window; **Mute** on the controller turns i
 
 ## Drawing an integration window with two fingers
 
-With the peak panels on screen, put two fingers on the touchpad. The touchpad's width stands for
+With the peak panels on screen, put two fingers on the touchpad. In navigation mode on Analytics
+this starts the review by itself, since two fingers are never the cursor. The touchpad's width stands for
 the retention range the sample in focus shows, so the left finger is the window's start and the
 right one its end, and a dashed window labelled *touchpad* follows them on every panel. A detent
 marks each crossing of the run's own borders and of the apex. **Click** the touchpad to set the
