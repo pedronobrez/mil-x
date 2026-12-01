@@ -122,10 +122,19 @@ public partial class MainWindow : Window
                 _controllerWindow.Activate();
             }
         };
+        // Between a dialog closing and the window under it becoming key again no window says it is
+        // active, though the application still is in front: the application's own word counts as well.
+        var applicationInFront = false;
+        if (Application.Current?.TryGetFeature(typeof(Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime)) is Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime life)
+        {
+            life.Activated += (_, e) => { if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) applicationInFront = true; };
+            life.Deactivated += (_, e) => { if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) applicationInFront = false; };
+        }
         bool AnyOwnWindowActive() =>
-            Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+            applicationInFront
+            || (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
                 ? desktop.Windows.Any(w => w.IsActive)
-                : IsActive;
+                : IsActive);
         // navigation mode: the whole interface from the controller
         var navigator = new GamepadNavigator(this, vm);
         vm.Gamepad.Navigator = navigator;

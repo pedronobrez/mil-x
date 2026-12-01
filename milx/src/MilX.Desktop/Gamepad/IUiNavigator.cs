@@ -4,7 +4,7 @@ namespace MilX.Desktop.Gamepad;
 public enum NavOutcome { Nothing, Moved, Activated, Opened }
 
 /// <summary>What has focus, as far as the hints under the window need to know.</summary>
-public enum FocusKind { None, Button, Toggle, Text, Choice, List, ReviewTable, Tab, Slider, Chart, Other }
+public enum FocusKind { None, Button, Toggle, Text, Choice, List, ReviewTable, Tab, Slider, Chart, Tree, Cell, Number, Adjusting, Other }
 
 /// <summary>Where the controller is on the screen: the kind of control that has focus and the area it is in.</summary>
 public sealed record NavContext(FocusKind Kind, string? Zone, bool InDialog)

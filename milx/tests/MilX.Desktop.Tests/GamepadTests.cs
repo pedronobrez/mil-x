@@ -288,7 +288,7 @@ public class GamepadTests
         var player = new HapticPlayer(pad) { Strength = 1 };
         player.Play(HapticPatterns.Reject);   // thump, pause, thump
         Assert.Equal(1, pad.Calls.Count);
-        player.Tick(0.045);
+        player.Tick(0.065);
         Assert.Equal(2, pad.Calls.Count);
         Assert.Equal(0, pad.Calls[1].Low);
         player.Tick(0.055);

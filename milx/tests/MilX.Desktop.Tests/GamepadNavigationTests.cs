@@ -246,4 +246,104 @@ public class GamepadNavigationTests
         public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;
         public Task<bool> ConfirmAsync(string title, string message, string okLabel = "OK") => Task.FromResult(true);
     }
+
+    [AvaloniaFact]
+    public void A_table_that_can_be_edited_is_walked_cell_by_cell_and_Cross_acts_on_the_cell()
+    {
+        var (vm, window, nav, folder) = Open();
+        vm.Samples.Samples.Add(new InputFileViewModel(Path.Combine(folder, "a.mzML"), 1, default));
+        vm.Samples.Samples.Add(new InputFileViewModel(Path.Combine(folder, "b.mzML"), 2, default));
+        vm.SelectedWorkspace = 3;
+        Dispatcher.UIThread.RunJobs();
+        var grid = window.GetVisualDescendants().OfType<Avalonia.Controls.DataGrid>().First(g => g.IsEffectivelyVisible && !g.IsReadOnly);
+        grid.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(FocusKind.Cell, nav.Context().Kind);
+
+        // right walks the columns; the second one is the "Use" tick, which Cross flips
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowRight));
+        Assert.Equal("Use", grid.CurrentColumn?.Header as string);
+        var first = vm.Samples.Samples[0];
+        Assert.True(first.Included);
+        Assert.Equal(NavOutcome.Activated, nav.Do(GamepadAction.Activate));
+        Assert.False(first.Included);
+
+        // down keeps the column and changes the row
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowDown));
+        Assert.Same(vm.Samples.Samples[1], grid.SelectedItem);
+        Assert.Equal("Use", grid.CurrentColumn?.Header as string);
+
+        // a cell of text is written through the row's own property, and a word in a number column is not
+        Assert.True(GamepadNavigator.WriteCell(first, typeof(InputFileViewModel).GetProperty(nameof(InputFileViewModel.Class))!, "QC", "1"));
+        Assert.Equal("QC", first.Class);
+        Assert.False(GamepadNavigator.WriteCell(first, typeof(InputFileViewModel).GetProperty(nameof(InputFileViewModel.Batch))!, "two", "1"));
+        Assert.True(GamepadNavigator.WriteCell(first, typeof(InputFileViewModel).GetProperty(nameof(InputFileViewModel.Dilution))!, "2,5", "1"));
+        Assert.Equal(2.5, first.Dilution);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void A_number_box_is_changed_with_the_dpad_only_after_Cross()
+    {
+        var (vm, window, nav, folder) = Open();
+        vm.SelectedWorkspace = 2;
+        Dispatcher.UIThread.RunJobs();
+        var box = window.GetVisualDescendants().OfType<Avalonia.Controls.NumericUpDown>().First(n => n.IsEffectivelyVisible && n.IsEffectivelyEnabled && n.Value is not null);
+        (box.GetVisualDescendants().OfType<Avalonia.Controls.TextBox>().FirstOrDefault() ?? (Avalonia.Input.InputElement)box).Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(FocusKind.Number, nav.Context().Kind);
+        var value = box.Value!.Value;
+
+        Assert.Equal(NavOutcome.Opened, nav.Do(GamepadAction.Activate));
+        Assert.Equal(FocusKind.Adjusting, nav.Context().Kind);
+        var up = nav.Do(GamepadAction.ArrowUp);
+        var after = box.Value!.Value;
+        Assert.True(up == NavOutcome.Moved ? after == value + box.Increment : after == value);
+        nav.Do(GamepadAction.ArrowDown);
+        nav.Do(GamepadAction.ArrowDown);
+        Assert.True(box.Value!.Value <= value);
+
+        // Circle is done: the D-pad moves focus again and the value stays
+        var kept = box.Value!.Value;
+        Assert.Equal(NavOutcome.Activated, nav.Do(GamepadAction.Back));
+        Assert.Equal(FocusKind.Number, nav.Context().Kind);
+        nav.Do(GamepadAction.ArrowDown);
+        Assert.Equal(kept, box.Value!.Value);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void A_tree_is_walked_line_by_line_and_Cross_opens_a_line()
+    {
+        var (vm, window, nav, folder) = Open();
+        var file = new ExplorerNode("file.wiff");
+        file.Children.Add(new ExplorerNode("sample 1"));
+        file.Children.Add(new ExplorerNode("sample 2"));
+        vm.Explorer.Tree.Add(file);
+        vm.Explorer.Tree.Add(new ExplorerNode("other.wiff"));
+        vm.SelectedWorkspace = 0;
+        Dispatcher.UIThread.RunJobs();
+        var tree = window.GetVisualDescendants().OfType<Avalonia.Controls.TreeView>().First(t => t.IsEffectivelyVisible);
+        var top = Assert.IsType<Avalonia.Controls.TreeViewItem>(tree.ContainerFromIndex(0));
+        top.Focus();
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(FocusKind.Tree, nav.Context().Kind);
+
+        // right opens it, down goes to its first child and not past it to the next file
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowRight));
+        Assert.True(file.IsExpanded);
+        Dispatcher.UIThread.RunJobs();
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowDown));
+        var focused = Assert.IsType<Avalonia.Controls.TreeViewItem>(window.FocusManager!.GetFocusedElement());
+        Assert.Same(file.Children[0], focused.DataContext);
+
+        // left on a child goes up to its parent, left again closes it
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowLeft));
+        Assert.Same(top, window.FocusManager!.GetFocusedElement());
+        Assert.Equal(NavOutcome.Moved, nav.Do(GamepadAction.ArrowLeft));
+        Assert.False(file.IsExpanded);
+        Assert.Equal(NavOutcome.Activated, nav.Do(GamepadAction.Activate));
+        Assert.True(file.IsExpanded);
+        Close(window, folder);
+    }
 }

@@ -35,7 +35,7 @@ public sealed class AppSettings
     /// <summary>The controller vibrates on review events.</summary>
     public bool GamepadHaptics { get; set; } = true;
     /// <summary>How strongly, 0…1.</summary>
-    public double GamepadHapticStrength { get; set; } = 0.8;
+    public double GamepadHapticStrength { get; set; } = 1.0;
 }
 
 /// <summary>

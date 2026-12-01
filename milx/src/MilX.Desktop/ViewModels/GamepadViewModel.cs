@@ -501,13 +501,27 @@ public sealed partial class GamepadViewModel : ViewModelBase
                 FocusKind.Text => pt ? "Digitar" : "Type",
                 FocusKind.Choice => pt ? "Abrir" : "Open",
                 FocusKind.List => pt ? "Escolher" : "Choose",
+                FocusKind.Tree => pt ? "Marcar · abrir" : "Tick · open",
+                FocusKind.Cell => pt ? "Editar a célula" : "Edit the cell",
+                FocusKind.Number => pt ? "Ajustar o valor" : "Change the value",
+                FocusKind.Adjusting => pt ? "Digitar" : "Type",
                 FocusKind.Tab => pt ? "Abrir a aba" : "Open the tab",
                 FocusKind.ReviewTable => reviewing ? (pt ? "Revisar daqui" : "Review from here") : string.Empty,
                 FocusKind.None => pt ? "Começar" : "Start",
                 _ => string.Empty,
             });
             if (context.Kind == FocusKind.Text) Add("□", pt ? "Apagar" : "Erase");
-            if (context.Kind is FocusKind.ReviewTable or FocusKind.List) Add("↕", pt ? "Linhas" : "Rows");
+            if (context.Kind is FocusKind.ReviewTable or FocusKind.List or FocusKind.Cell) Add("↕", pt ? "Linhas" : "Rows");
+            if (context.Kind == FocusKind.Cell) Add("◂ ▸", pt ? "Colunas" : "Columns");
+            if (context.Kind == FocusKind.Tree) Add("◂ ▸", pt ? "Fechar · abrir" : "Close · open");
+            if (context.Kind == FocusKind.Adjusting)
+            {
+                Add("↕", pt ? "± 1 passo" : "± 1 step");
+                Add("◂ ▸", pt ? "± 10 passos" : "± 10 steps");
+                Add("○", pt ? "Pronto" : "Done");
+                Hints = hints;
+                return;
+            }
             if (context.Kind == FocusKind.Chart) Add("TOUCHPAD", pt ? "Cursor · clique" : "Cursor · click");
             Add("○", pt ? "Voltar" : "Back");
             Add("L2 R2", pt ? "Área" : "Area");

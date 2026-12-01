@@ -132,7 +132,7 @@ direção.
 | Direcional | numa tabela ou lista ↑ ↓ percorrem as linhas, e saem dela depois da primeira e da última; em qualquer outro lugar o foco vai para o controle mais próximo naquela direção, primeiro dentro da área |
 | Analógico esquerdo | sempre move o foco para o controle mais próximo, tenha o foco o que tiver |
 | L2 / R2 | área anterior / seguinte da tela |
-| ✕ Xis | aperta o que tem o foco: um botão, uma caixa de seleção, uma aba, um item de lista; abre um drop-down; num campo de texto, abre o teclado na tela; na tabela de íons, inicia a revisão |
+| ✕ Xis | aperta o que tem o foco: um botão, uma caixa de seleção, uma aba, um item de lista; abre um drop-down; num campo de texto, abre o teclado na tela; na tabela de íons, inicia a revisão; numa caixa numérica, numa célula ou numa linha de árvore, veja abaixo |
 | ○ Círculo | voltar: fecha um drop-down, um menu, um diálogo, um painel ampliado |
 | □ Quadrado | apaga num campo de texto, sobe uma pasta no navegador de arquivos; **L1 + □** abre o menu de contexto do que tem o foco (ou do que está sob o cursor) |
 | △ Triângulo, Options | o menu |
@@ -140,6 +140,22 @@ direção.
 | Create | próximo controle na ordem de leitura; **L1 + Create** o anterior |
 | Analógico direito | rola o que está sob o foco (ou sob o cursor); numa caixa de número, gira o número |
 | Touchpad | um trackpad: um dedo move um cursor, um clique clica, um clique segurado e movido arrasta; **L1 + clique** é um ⇧-clique, então um ⇧-arrastar num painel de pico desenha uma janela de integração como com o mouse |
+
+Três tipos de controle têm o seu próprio jeito:
+
+- **Caixa numérica** (os parâmetros do Method, a suavização do Explorer). Passar por cima nunca muda
+  o valor. **✕** entrega o direcional à caixa, que fica preenchida: **↑ ↓** somam e tiram um passo,
+  **▸ ◂** dez passos; **✕** de novo abre o teclado para digitar o número, **○** termina.
+- **Tabela editável** (a tabela de amostras, a do assistente de novo projeto). **↑ ↓** percorrem as
+  linhas e **◂ ▸** as colunas, com a moldura na célula; passada a primeira ou a última coluna, o
+  foco sai da tabela. **✕** age sobre a célula: abre o drop-down, marca a caixa, ou abre o teclado
+  para o texto — o que foi digitado é gravado ao fechar o teclado com *Done*, e um texto que não é
+  um valor da coluna (uma palavra numa coluna de números) não muda nada.
+- **Árvore** (amostras e canais do Explorer). Cada linha é uma parada: **↑ ↓** vão de linha em
+  linha, **▸** abre a linha, **◂** fecha ou sobe para a linha de cima. **✕** marca ou desmarca o
+  canal; numa amostra ou arquivo, seleciona e abre.
+
+Quando um diálogo fecha, a janela de baixo volta para a frente e o foco volta para ela.
 
 O foco aparece como uma moldura grossa e luminosa que desliza de um controle ao outro e continua
 sobre ele quando a janela muda de tamanho ou um divisor é movido; ela só é desenhada enquanto há um

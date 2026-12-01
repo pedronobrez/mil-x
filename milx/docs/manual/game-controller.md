@@ -131,7 +131,7 @@ leaves it only when nothing lies further that way.
 | D-pad | in a table or a list ↑ ↓ walk the rows, and leave it past the first and the last; everywhere else focus moves to the nearest control that way, inside the area first |
 | Left stick | always moves focus to the nearest control, whatever has it |
 | L2 / R2 | previous / next area of the screen |
-| ✕ Cross | presses what has focus: a button, a check box, a tab, a list entry; opens a drop-down; on a text field, opens the on-screen keyboard; on the ion table, starts the review |
+| ✕ Cross | presses what has focus: a button, a check box, a tab, a list entry; opens a drop-down; on a text field, opens the on-screen keyboard; on the ion table, starts the review; on a number box, a cell or a line of a tree, see below |
 | ○ Circle | back: closes a drop-down, a menu, a dialog, a magnified panel |
 | □ Square | backspace in a text field, folder up in the file browser; **L1 + □** opens the context menu of what has focus (or of what is under the cursor) |
 | △ Triangle, Options | the menu |
@@ -139,6 +139,22 @@ leaves it only when nothing lies further that way.
 | Create | next control in reading order; **L1 + Create** the previous one |
 | Right stick | scrolls what is under focus (or under the cursor); on a number box, turns the number |
 | Touchpad | a trackpad: one finger moves a cursor, a click clicks, a click held and moved drags; **L1 + click** is a ⇧-click, so a ⇧-drag across a peak panel draws an integration window as with the mouse |
+
+Three kinds of control have a way of their own:
+
+- **Number box** (the Method's parameters, the Explorer's smoothing). Passing over one never changes
+  its value. **✕** hands the D-pad to the box, which is then filled in: **↑ ↓** add and take one
+  step, **▸ ◂** ten steps; **✕** again opens the keyboard to type the number, **○** is done.
+- **Table that can be edited** (the sample table, the one in the new-project wizard). **↑ ↓** walk
+  the rows and **◂ ▸** the columns, with the frame on the cell; past the first or the last column,
+  focus leaves the table. **✕** acts on the cell: opens its drop-down, ticks its box, or opens the
+  keyboard for its text — what was typed is written when the keyboard is closed with *Done*, and
+  text that is not a value of the column (a word in a number column) changes nothing.
+- **Tree** (the Explorer's samples and channels). Every line is a stop: **↑ ↓** go line by line,
+  **▸** opens a line, **◂** closes it or goes up to the line above. **✕** ticks or unticks a
+  channel; on a sample or a file, selects it and opens it.
+
+When a dialog closes, the window under it comes forward again and focus goes back to it.
 
 Focus is shown by a thick glowing frame that glides from one control to the next and stays on it
 when the window is resized or a splitter moved; it is only drawn while a controller is connected. Where it goes is

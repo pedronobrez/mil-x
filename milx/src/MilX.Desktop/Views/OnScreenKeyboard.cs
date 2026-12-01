@@ -36,10 +36,11 @@ public sealed class OnScreenKeyboard : Window
     private bool _accepted;
 
     /// <summary>Opens a keyboard for a text box, owned by the window it sits in.</summary>
-    public static void Open(Window owner, TextBox target)
+    public static OnScreenKeyboard Open(Window owner, TextBox target)
     {
         var keyboard = new OnScreenKeyboard(target);
         keyboard.Show(owner);
+        return keyboard;
     }
 
     public OnScreenKeyboard(TextBox target)
