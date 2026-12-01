@@ -177,6 +177,9 @@ public sealed partial class GamepadViewModel : ViewModelBase
         _ = _settings.SaveAsync();
     }
 
+    /// <summary>The focus frame belongs to the controller: with none connected, none of it is on screen.</summary>
+    partial void OnIsConnectedChanged(bool value) => Navigator?.SetActive(value && EffectiveMode == PadMode.Navigate);
+
     private void OnConnectionChanged(GamepadCapabilities? caps)
     {
         IsConnected = caps is not null;
@@ -214,7 +217,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
     partial void OnModeChanged(PadMode value)
     {
         if (_service is not null) _service.Mode = value;
-        Navigator?.SetActive(value == PadMode.Navigate);
+        Navigator?.SetActive(IsConnected && value == PadMode.Navigate);
         ModeText = value == PadMode.Review
             ? (Language == "pt" ? "Modo revisão" : "Review mode")
             : (Language == "pt" ? "Modo navegação" : "Navigation mode");

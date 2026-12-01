@@ -134,7 +134,7 @@ public partial class MainWindow : Window
             var front = navigator.ActiveWindow;
             return front is not MainWindow && front is not ControllerWindow && front is not IonTableWindow;
         };
-        navigator.SetActive(vm.Gamepad.Mode == Gamepad.PadMode.Navigate);
+        // nothing of the controller's is drawn until one is connected: the view model says when
         if (IsVisible) vm.Gamepad.Start(AnyOwnWindowActive);
         else Opened += (_, _) => vm.Gamepad.Start(AnyOwnWindowActive);
         Closed += (_, _) => vm.Gamepad.Shutdown();

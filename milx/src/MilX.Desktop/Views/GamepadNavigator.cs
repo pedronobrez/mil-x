@@ -124,6 +124,8 @@ public sealed class GamepadNavigator : IUiNavigator
         foreach (var child in parent.GetVisualChildren())
         {
             if (!child.IsVisible) continue;
+            // a splitter takes keyboard focus, but it is a thing to drag: the touchpad's cursor does that
+            if (child is GridSplitter) continue;
             if (child is Control c && c.Focusable && c.IsEffectivelyEnabled && KeyboardNavigation.GetIsTabStop(c)
                 && c.Bounds.Width >= 2 && c.Bounds.Height >= 2 && BoxOf(c, root) is { } box)
             {
@@ -180,8 +182,9 @@ public sealed class GamepadNavigator : IUiNavigator
         if (zone is Control c && Pad.GetZone(c) is { Length: > 0 } name) return Pad.Name(name, Language);
         var eyebrow = zone.GetVisualDescendants().OfType<TextBlock>()
             .FirstOrDefault(t => t.Classes.Contains("eyebrow") && t.IsEffectivelyVisible && !string.IsNullOrWhiteSpace(t.Text))?.Text?.Trim();
-        if (string.IsNullOrEmpty(eyebrow)) return null;
-        return char.ToUpperInvariant(eyebrow[0]) + eyebrow[1..].ToLowerInvariant();
+        if (!string.IsNullOrEmpty(eyebrow)) return char.ToUpperInvariant(eyebrow[0]) + eyebrow[1..].ToLowerInvariant();
+        // a page of a tab control that says nothing of itself is known by its tab
+        return (zone.FindAncestorOfType<TabControl>()?.SelectedItem as TabItem)?.Header as string;
     }
 
     private sealed record Area(Visual? Zone, Box Box, List<Candidate> Members);
@@ -893,8 +896,7 @@ public sealed class GamepadNavigator : IUiNavigator
         {
             HideCursor();
             if (_highlight is not null) _highlight.IsVisible = false;
-            if (_zoneFrame is not null) _zoneFrame.IsVisible = false;
-            if (_zonePill is not null) _zonePill.IsVisible = false;
+            HideZone();
             return;
         }
         UpdateHighlight();
@@ -926,7 +928,9 @@ public sealed class GamepadNavigator : IUiNavigator
     /// cursor there is. It glides from one control to the next rather than jumping, so the eye
     /// follows where it went.
     /// </summary>
-    public void UpdateHighlight()
+    public void UpdateHighlight() => UpdateHighlight(false);
+
+    private void UpdateHighlight(bool snap)
     {
         if (!_active) return;
         var window = ActiveWindow;
@@ -949,6 +953,7 @@ public sealed class GamepadNavigator : IUiNavigator
         var layer = OverlayLayer.GetOverlayLayer(window);
         if (layer is null) return;
         _overlayWindow = window;
+        Follow(window);
         _highlight ??= new Border
         {
             BorderThickness = new Thickness(3),
@@ -966,15 +971,21 @@ public sealed class GamepadNavigator : IUiNavigator
             _highlight.BoxShadow = new BoxShadows(new BoxShadow { Blur = 14, Color = Color.FromArgb(150, glow.R, glow.G, glow.B) });
             layer.Children.Add(_highlight);
         }
-        // appearing, it is simply there; moving, it glides
-        _highlight.Transitions = appearing ? null : _glide ??= Glide(Canvas.LeftProperty, Canvas.TopProperty, Layoutable.WidthProperty, Layoutable.HeightProperty);
+        // appearing, or following the layout, it is simply there; moving between controls, it glides
+        var target = new Rect(b.X - 4, b.Y - 4, b.Width + 8, b.Height + 8);
+        if (!appearing && target == _placed) return;
+        _placed = target;
+        _placing = true;
+        _highlight.Transitions = appearing || snap ? null : _glide ??= Glide(Canvas.LeftProperty, Canvas.TopProperty, Layoutable.WidthProperty, Layoutable.HeightProperty);
         _highlight.Width = b.Width + 8;
         _highlight.Height = b.Height + 8;
         Place(_highlight, new Point(b.X - 4, b.Y - 4));
         _highlight.IsVisible = true;
+        _placing = false;
     }
 
     private Transitions? _glide;
+    private Rect _placed;
 
     /// <summary>
     /// Names the area focus has just entered, beside it, for a moment; a hop by trigger also outlines
@@ -984,11 +995,13 @@ public sealed class GamepadNavigator : IUiNavigator
     {
         if (!_active || zone is null) return;
         var window = ActiveWindow;
-        if (zone.GetVisualRoot() != window || BoxOf(zone, window) is not { } b) return;
+        if (zone.GetVisualRoot() != window || BoxOf(zone, window) is null) return;
         if (!ReferenceEquals(_overlayWindow, window)) DetachOverlay();
         var layer = OverlayLayer.GetOverlayLayer(window);
         if (layer is null) return;
         _overlayWindow = window;
+        Follow(window);
+        _announced = zone;
         var accent = Accent(window);
         var name = ZoneName(zone);
 
@@ -1001,9 +1014,6 @@ public sealed class GamepadNavigator : IUiNavigator
         };
         if (_zoneFrame.Parent is null) layer.Children.Add(_zoneFrame);
         _zoneFrame.BorderBrush = accent;
-        _zoneFrame.Width = Math.Max(0, Math.Min(b.Width, window.Bounds.Width - b.X) + 4);
-        _zoneFrame.Height = Math.Max(0, Math.Min(b.Height, window.Bounds.Height - b.Y) + 4);
-        Place(_zoneFrame, new Point(b.X - 2, b.Y - 2));
         _zoneFrame.IsVisible = frame;
 
         if (_zonePill is null)
@@ -1020,9 +1030,13 @@ public sealed class GamepadNavigator : IUiNavigator
         if (_zonePill.Parent is null) layer.Children.Add(_zonePill);
         _zonePill.Background = accent;
         _zonePillText!.Text = name;
-        Place(_zonePill, new Point(Math.Max(4, b.X + 8), Math.Max(4, b.Y - 11)));
         _zonePill.IsVisible = !string.IsNullOrEmpty(name);
+        PlaceZone();
         _zoneShown = 1.3;
+        // on a clock of its own: the controller may send no more frames (unplugged, another application in front)
+        _zoneTimer ??= new DispatcherTimer(TimeSpan.FromSeconds(1.3), DispatcherPriority.Background, (_, _) => HideZone());
+        _zoneTimer.Stop();
+        _zoneTimer.Start();
     }
 
     /// <summary>Takes the area's name away again once it has been read.</summary>
@@ -1031,9 +1045,65 @@ public sealed class GamepadNavigator : IUiNavigator
         if (_zoneShown <= 0) return;
         _zoneShown -= dt;
         if (_zoneShown > 0) return;
+        HideZone();
+    }
+
+    /// <summary>
+    /// The frame is placed in window coordinates, so anything that moves the control under it — the
+    /// window resized, a splitter dragged, a list scrolled — has to move the frame as well, at once
+    /// and whether or not the controller is sending frames.
+    /// </summary>
+    private void Follow(Window window)
+    {
+        if (ReferenceEquals(_followed, window)) return;
+        if (_followed is not null) _followed.LayoutUpdated -= OnLayoutUpdated;
+        _followed = window;
+        window.LayoutUpdated += OnLayoutUpdated;
+    }
+
+    private Window? _followed;
+    private bool _placing;
+
+    private void OnLayoutUpdated(object? sender, EventArgs e)
+    {
+        if (!_active || _placing) return;
+        if (_highlight is { IsVisible: true }) UpdateHighlight(snap: true);
+        if (_zoneFrame is { IsVisible: true } || _zonePill is { IsVisible: true }) PlaceZone();
+    }
+
+    private Visual? _announced;
+
+    /// <summary>Puts the area's outline and name where the area is now, inside the window.</summary>
+    private void PlaceZone()
+    {
+        if (_overlayWindow is not { } window || _announced is not { } zone || zone.GetVisualRoot() != window || BoxOf(zone, window) is not { } b)
+        {
+            HideZone();
+            return;
+        }
+        _placing = true;
+        if (_zoneFrame is not null)
+        {
+            // an area wider than the window (a strip that scrolls) is outlined as far as it can be seen
+            var left = Math.Max(2, b.X - 2);
+            var top = Math.Max(2, b.Y - 2);
+            _zoneFrame.Width = Math.Max(0, Math.Min(b.Right + 2, window.Bounds.Width - 2) - left);
+            _zoneFrame.Height = Math.Max(0, Math.Min(b.Bottom + 2, window.Bounds.Height - 2) - top);
+            Place(_zoneFrame, new Point(left, top));
+        }
+        if (_zonePill is not null) Place(_zonePill, new Point(Math.Max(4, b.X + 8), Math.Max(4, b.Y - 11)));
+        _placing = false;
+    }
+
+    private void HideZone()
+    {
+        _zoneTimer?.Stop();
+        _zoneShown = 0;
         if (_zoneFrame is not null) _zoneFrame.IsVisible = false;
         if (_zonePill is not null) _zonePill.IsVisible = false;
     }
+
+    private DispatcherTimer? _zoneTimer;
 
     private void DetachOverlay()
     {

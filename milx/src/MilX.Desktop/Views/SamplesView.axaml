@@ -5,7 +5,7 @@
              x:Class="MilX.Desktop.Views.SamplesView"
              x:DataType="vm:SamplesViewModel">
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="band">
+    <Border DockPanel.Dock="Top" Classes="band" views:Pad.Zone="Sample actions|Ações das amostras">
       <StackPanel Orientation="Horizontal" Spacing="2">
         <Button Classes="tool strong" Content="Add data files…" Command="{Binding AddFilesCommand}" />
         <Button Classes="tool" Content="Add folder…" Command="{Binding AddFolderCommand}" />
@@ -27,7 +27,7 @@
       <TextBlock Classes="muted" Text="{Binding StatusLine}" />
     </Border>
 
-    <Panel Margin="8">
+    <Panel Margin="8" views:Pad.Zone="Sample table|Tabela de amostras">
       <DataGrid x:Name="Grid" ItemsSource="{Binding Samples}" SelectedItem="{Binding SelectedSample, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="False"
                 SelectionMode="Extended" CanUserSortColumns="False" SelectionChanged="OnSelectionChanged">
         <DataGrid.Columns>

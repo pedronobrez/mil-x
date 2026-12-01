@@ -116,7 +116,12 @@ the feature.
 
 The screen is read as a handful of named **areas**, not as eighty loose controls: in Analytics,
 *Batch and export*, *Filters*, *Ion table*, *Verdict*, *Peak grid*, *Integration*, *Peak panels*
-and *Evidence*; in the other workspaces, each panel and band. **L2 / R2** hop to the previous and
+and *Evidence*; in Explorer, *Display*, *Samples and channels*, *Trace and channel*, *Chromatogram*,
+*Scan and selection*, *Spectrum* and *Peaks and tools*; in Method, *Method file* and one area per
+section of the form (*Data type*, *Peak detection*, *Identification*…); in Samples, *Sample actions*
+and *Sample table*; in Statistics, *Dataset*, *Analyses* (the list of pages) and each page's panels
+under their own headings. The menu bar, the workspace tabs, the log and the run's progress are areas
+too. **L2 / R2** hop to the previous and
 next area — its name shows beside it for a moment, with an outline — and each area remembers where
 focus was, so coming back lands where you left. The D-pad moves *inside* the area it is in and
 leaves it only when nothing lies further that way.
@@ -135,7 +140,8 @@ leaves it only when nothing lies further that way.
 | Right stick | scrolls what is under focus (or under the cursor); on a number box, turns the number |
 | Touchpad | a trackpad: one finger moves a cursor, a click clicks, a click held and moved drags; **L1 + click** is a ⇧-click, so a ⇧-drag across a peak panel draws an integration window as with the mouse |
 
-Focus is shown by a thick glowing frame that glides from one control to the next. Where it goes is
+Focus is shown by a thick glowing frame that glides from one control to the next and stays on it
+when the window is resized or a splitter moved; it is only drawn while a controller is connected. Where it goes is
 decided by geometry, as on a television: among the controls on screen wholly in the direction
 pressed, the nearest along that direction, with sideways distance counting double so a move stays
 in its row or column. Only what can be seen takes focus; a strip wider than the window (the

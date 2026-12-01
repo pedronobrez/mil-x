@@ -1,5 +1,7 @@
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
+using Avalonia;
 using MilX.Desktop.Gamepad;
 using MilX.Desktop.Services;
 using MilX.Desktop.ViewModels;
@@ -22,6 +24,7 @@ public class GamepadNavigationTests
         window.Show();
         vm.SelectedWorkspace = 1;
         vm.Analytics.SelectedRow = vm.Analytics.IonRows[0];
+        vm.Gamepad.IsConnected = true;
         Dispatcher.UIThread.RunJobs();
         vm.Gamepad.EnterNavigation();
         Dispatcher.UIThread.RunJobs();
@@ -163,6 +166,69 @@ public class GamepadNavigationTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(PadMode.Navigate, vm.Gamepad.Mode);
         Assert.Equal(pt ? "Integração" : "Integration", nav.Context().Zone);
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void Every_workspace_has_named_areas()
+    {
+        var (vm, window, nav, folder) = Open();
+        var pt = vm.Gamepad.Language == "pt";
+        var expected = new Dictionary<int, string[]>
+        {
+            [0] = pt ? new[] { "Exibição", "Amostras e canais", "Traço e canal", "Scan e seleção", "Picos e ferramentas" }
+                     : new[] { "Display", "Samples and channels", "Trace and channel", "Scan and selection", "Peaks and tools" },
+            [2] = pt ? new[] { "Arquivo do método", "Tipo de dado", "Detecção de picos", "Identificação", "Alinhamento" }
+                     : new[] { "Method file", "Data type", "Peak detection", "Identification", "Alignment" },
+            [3] = pt ? new[] { "Ações das amostras", "Tabela de amostras" } : new[] { "Sample actions", "Sample table" },
+            [4] = pt ? new[] { "Conjunto de dados" } : new[] { "Dataset" },
+        };
+        foreach (var (workspace, names) in expected)
+        {
+            vm.SelectedWorkspace = workspace;
+            Dispatcher.UIThread.RunJobs();
+            var seen = new List<string?>();
+            for (var i = 0; i < 30; i++)
+            {
+                nav.Do(GamepadAction.NextZone);
+                var zone = nav.Context().Zone;
+                if (seen.Contains(zone)) break;
+                seen.Add(zone);
+            }
+            foreach (var name in names) Assert.Contains(name, seen);
+            // nothing a trigger lands on is left without a name
+            Assert.DoesNotContain(null, seen);
+        }
+        Close(window, folder);
+    }
+
+    [AvaloniaFact]
+    public void The_focus_frame_follows_the_window_and_is_only_there_with_a_controller()
+    {
+        var (vm, window, nav, folder) = Open();
+        Avalonia.Controls.Border Frame() => Avalonia.Controls.Primitives.OverlayLayer.GetOverlayLayer(window)!.Children
+            .OfType<Avalonia.Controls.Border>().First(b => b.BorderThickness.Left == 3);
+        Avalonia.Rect Around()
+        {
+            var table = (Avalonia.Controls.Control)window.FocusManager!.GetFocusedElement()!;
+            var at = table.TranslatePoint(default, window)!.Value;
+            return new Avalonia.Rect(at.X - 4, at.Y - 4, table.Bounds.Width + 8, table.Bounds.Height + 8);
+        }
+        Avalonia.Rect Drawn() => new(Avalonia.Controls.Canvas.GetLeft(Frame()), Avalonia.Controls.Canvas.GetTop(Frame()), Frame().Width, Frame().Height);
+        Assert.True(Frame().IsVisible);
+        Assert.Equal(Around(), Drawn());
+
+        // the window changes size with no frame from the controller in between: the frame is still on the table
+        var before = Drawn();
+        window.Width = 1100;
+        window.Height = 700;
+        Dispatcher.UIThread.RunJobs();
+        Assert.NotEqual(before, Drawn());
+        Assert.Equal(Around(), Drawn());
+
+        // unplugged, nothing of the controller's stays on screen
+        vm.Gamepad.IsConnected = false;
+        Assert.False(Frame().IsVisible);
         Close(window, folder);
     }
 

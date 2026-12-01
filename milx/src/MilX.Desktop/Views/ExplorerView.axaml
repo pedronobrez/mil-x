@@ -8,7 +8,7 @@
              x:DataType="vm:ExplorerViewModel">
   <DockPanel>
     <!-- toolbar: a band of type -->
-    <Border DockPanel.Dock="Top" Classes="band">
+    <Border DockPanel.Dock="Top" Classes="band" views:Pad.Zone="Display|Exibição">
       <StackPanel Orientation="Horizontal" Spacing="2">
         <ToggleButton Classes="tool" Content="Select range" IsChecked="{Binding RangeSelectionMode}" ToolTip.Tip="Drag selects a retention-time range (Shift+drag always does)" />
         <Button Classes="tool" Content="Overview" Click="OnOverview" ToolTip.Tip="Fit the whole chromatogram (double-click does the same)" />
@@ -31,7 +31,7 @@
 
     <Grid ColumnDefinitions="370,6,*,6,420" Margin="8,8,8,8">
       <!-- left: samples and channels -->
-      <Border Grid.Column="0" Classes="panel">
+      <Border Grid.Column="0" Classes="panel" views:Pad.Zone="Samples and channels|Amostras e canais">
         <DockPanel>
           <Border DockPanel.Dock="Top" Padding="12,10,12,6">
             <StackPanel Spacing="8">
@@ -69,7 +69,7 @@
 
       <!-- centre: chromatogram over spectrum -->
       <Grid Grid.Column="2" RowDefinitions="Auto,*,6,Auto,*">
-        <Border Grid.Row="0" Padding="2,0,2,6">
+        <Border Grid.Row="0" Padding="2,0,2,6" views:Pad.Zone="Trace and channel|Traço e canal">
           <DockPanel>
             <TextBlock Classes="label" Text="Chromatogram" />
             <ComboBox Classes="compact" ItemsSource="{x:Static vm:ExplorerViewModel.ChromatogramKinds}" SelectedItem="{Binding ChromatogramKind}" Width="80" />
@@ -77,7 +77,7 @@
             <ComboBox Classes="compact" ItemsSource="{Binding ActiveChannels}" SelectedItem="{Binding ActiveChannel}" HorizontalAlignment="Stretch" />
           </DockPanel>
         </Border>
-        <Border Grid.Row="1" Classes="panel">
+        <Border Grid.Row="1" Classes="panel" views:Pad.Zone="Chromatogram|Cromatograma">
           <Grid>
             <c:LineChart x:Name="Chromatogram" Series="{Binding Series}" Title="{Binding ChromatogramTitle}" MarkerX="{Binding MarkerRt}" Windows="{Binding Windows}"
                          Stack="{Binding Stack}" ShowLegend="{Binding ShowLegend}" ShowRtLabels="{Binding ShowRtLabels}" RangeSelectionMode="{Binding RangeSelectionMode}"
@@ -104,7 +104,7 @@
           </Grid>
         </Border>
         <GridSplitter Grid.Row="2" Classes="horizontal" ResizeDirection="Rows" />
-        <Border Grid.Row="3" Padding="2,4,2,6">
+        <Border Grid.Row="3" Padding="2,4,2,6" views:Pad.Zone="Scan and selection|Scan e seleção">
           <DockPanel>
             <Button DockPanel.Dock="Right" Content="Average selected range" Command="{Binding AverageSelectedRangeCommand}" IsEnabled="{Binding HasSelection}" />
             <Button DockPanel.Dock="Right" Classes="tool" Content="XIC from selection" Command="{Binding XicFromSelectionCommand}" IsEnabled="{Binding HasSpectrumSelection}" Margin="0,0,8,0" ToolTip.Tip="Extract the m/z range shaded on the spectrum (⇧-drag) as an XIC, exactly as selected" />
@@ -117,7 +117,7 @@
             <TextBlock Classes="muted" Text="{Binding ScanPrecursorLabel}" VerticalAlignment="Center" Margin="14,0,0,0" ToolTip.Tip="The precursor this scan isolated — per scan, for IDA slots and DDA events" />
           </DockPanel>
         </Border>
-        <Border Grid.Row="4" Classes="panel">
+        <Border Grid.Row="4" Classes="panel" views:Pad.Zone="Spectrum|Espectro">
           <c:SpectrumChart x:Name="Spectrum" Peaks="{Binding SpectrumPeaks}" ReferencePeaks="{Binding ReferencePeaks}" OverlayPeaks="{Binding OverlayPeaks}" PrecursorMz="{Binding PrecursorMz}" Title="{Binding SpectrumTitle}" TopLabels="{Binding TopLabels}"
                            SelectionStart="{Binding SpectrumSelectionStart, Mode=TwoWay}" SelectionEnd="{Binding SpectrumSelectionEnd, Mode=TwoWay}" />
         </Border>
@@ -125,7 +125,7 @@
       <GridSplitter Grid.Column="3" Classes="vertical" ResizeDirection="Columns" />
 
       <!-- right: panels -->
-      <Border Grid.Column="4" Classes="panel">
+      <Border Grid.Column="4" Classes="panel" views:Pad.Zone="Peaks and tools|Picos e ferramentas">
         <DockPanel>
           <Border DockPanel.Dock="Top" Padding="12,10,12,0">
             <TextBlock Classes="eyebrow" Text="PANELS" Margin="0" />

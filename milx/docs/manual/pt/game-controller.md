@@ -116,7 +116,12 @@ feature.
 
 A tela é lida como um punhado de **áreas** com nome, não como oitenta controles soltos: no
 Analytics, *Lote e exportação*, *Filtros*, *Tabela de íons*, *Veredito*, *Grade de picos*,
-*Integração*, *Painéis de pico* e *Evidência*; nos outros workspaces, cada painel e cada faixa.
+*Integração*, *Painéis de pico* e *Evidência*; no Explorer, *Exibição*, *Amostras e canais*, *Traço
+e canal*, *Cromatograma*, *Scan e seleção*, *Espectro* e *Picos e ferramentas*; no Method, *Arquivo
+do método* e uma área por seção do formulário (*Tipo de dado*, *Detecção de picos*,
+*Identificação*…); no Samples, *Ações das amostras* e *Tabela de amostras*; no Statistics, *Conjunto
+de dados*, *Análises* (a lista de páginas) e os painéis de cada página sob os seus próprios títulos.
+A barra de menus, as abas de workspace, o log e o progresso do run também são áreas.
 **L2 / R2** saltam para a área anterior e a seguinte — o nome aparece ao lado dela por um instante,
 com um contorno — e cada área lembra onde o foco estava, então voltar cai onde você saiu. O
 direcional se move *dentro* da área em que está e só sai dela quando não há mais nada naquela
@@ -136,7 +141,9 @@ direção.
 | Analógico direito | rola o que está sob o foco (ou sob o cursor); numa caixa de número, gira o número |
 | Touchpad | um trackpad: um dedo move um cursor, um clique clica, um clique segurado e movido arrasta; **L1 + clique** é um ⇧-clique, então um ⇧-arrastar num painel de pico desenha uma janela de integração como com o mouse |
 
-O foco aparece como uma moldura grossa e luminosa que desliza de um controle ao outro. Para onde ele
+O foco aparece como uma moldura grossa e luminosa que desliza de um controle ao outro e continua
+sobre ele quando a janela muda de tamanho ou um divisor é movido; ela só é desenhada enquanto há um
+controle conectado. Para onde ele
 vai é decidido pela geometria, como numa televisão: entre os controles na tela que estão por inteiro
 na direção apertada, o mais próximo ao longo dela, com a distância lateral contando em dobro para
 que o movimento fique na sua linha ou coluna. Só o que se vê recebe foco; uma faixa mais larga que a
