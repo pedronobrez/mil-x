@@ -70,7 +70,7 @@
   <DockPanel>
     <!-- menu -->
     <Border DockPanel.Dock="Top" Classes="hairline-bottom" Background="{DynamicResource OdCanvas}">
-      <Menu>
+      <Menu views:Pad.Zone="Menus">
         <MenuItem Header="_File">
           <MenuItem Header="New project…" Command="{Binding NewProjectCommand}" InputGesture="Cmd+N" />
           <MenuItem Header="Open project…" Command="{Binding OpenProjectCommand}" InputGesture="Cmd+O" />
@@ -114,6 +114,8 @@
           <MenuItem Header="Explorer: show TIC of every sample" Command="{Binding Explorer.CheckAllTicCommand}" />
           <MenuItem Header="Explorer: collapse tree" Command="{Binding Explorer.CollapseAllCommand}" />
           <MenuItem Header="Explorer: contour view" Command="{Binding Explorer.ToggleContourCommand}" />
+          <Separator />
+          <MenuItem Header="Game controller (DualSense)…" Command="{Binding Gamepad.ShowWindowCommand}" />
         </MenuItem>
         <MenuItem Header="_Process">
           <MenuItem Header="Process batch" Command="{Binding ProcessBatchCommand}" InputGesture="Cmd+R" />
@@ -153,8 +155,11 @@
       </DockPanel>
     </Border>
 
+    <!-- what the controller's buttons do right now; only there while a controller is connected -->
+    <views:GamepadHintBar DockPanel.Dock="Bottom" DataContext="{Binding Gamepad}" />
+
     <!-- log panel -->
-    <Border DockPanel.Dock="Bottom" Classes="hairline-top" IsVisible="{Binding ShowLog}" Height="170" Background="{DynamicResource OdSurface}">
+    <Border DockPanel.Dock="Bottom" Classes="hairline-top" IsVisible="{Binding ShowLog}" Height="170" Background="{DynamicResource OdSurface}" views:Pad.Zone="Log">
       <DockPanel>
         <Border DockPanel.Dock="Top" Classes="hairline-bottom" Padding="10,4">
           <DockPanel>
@@ -183,7 +188,7 @@
           </Border>
           <TextBlock Classes="muted" Text="{Binding ProjectName}" VerticalAlignment="Center" />
         </StackPanel>
-        <TabControl x:Name="WorkspaceTabs" SelectedIndex="{Binding SelectedWorkspace, Mode=TwoWay}" Margin="6,0,0,0">
+        <TabControl x:Name="WorkspaceTabs" views:Pad.Zone="Workspaces" SelectedIndex="{Binding SelectedWorkspace, Mode=TwoWay}" Margin="6,0,0,0">
           <TabItem Header="Explorer" />
           <TabItem Header="Analytics" />
           <TabItem Header="Method" />
@@ -194,7 +199,7 @@
     </Border>
 
     <!-- progress band (modal-free) -->
-    <Border DockPanel.Dock="Top" Classes="hairline-bottom" Background="{DynamicResource OdAccentSoft}" Padding="12,6" IsVisible="{Binding ShowProgressBand}">
+    <Border DockPanel.Dock="Top" Classes="hairline-bottom" Background="{DynamicResource OdAccentSoft}" Padding="12,6" IsVisible="{Binding ShowProgressBand}" views:Pad.Zone="Run progress|Progresso do run">
       <DockPanel>
         <Button DockPanel.Dock="Right" Content="Cancel" Command="{Binding CancelRunCommand}" IsVisible="{Binding Run.IsRunning}" MinWidth="80" Margin="12,0,0,0" />
         <Button DockPanel.Dock="Right" Classes="icon" Content="✕" Command="{Binding HideProgressBandCommand}" IsVisible="{Binding !Run.IsRunning}" Margin="12,0,0,0" />

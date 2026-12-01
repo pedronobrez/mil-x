@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Packages the published desktop app as a double-clickable macOS application bundle.
 #
-#   scripts/make-app-bundle.sh [osx-arm64|osx-x64] [--skip-publish]
+#   scripts/make-app-bundle.sh [osx-arm64|osx-x64] [--skip-publish] [--test]
 #       -> dist/MIL-X.app
+#
+#   --test builds "MIL-X Test.app" instead: its own name and bundle identifier, its own settings
+#   folder (~/.config/MIL-X-test), and no claim on any document type, so it installs beside the
+#   official MIL-X.app without touching it, its recent projects or its file associations.
 #
 # The bundle is self-contained (its own .NET runtime, the SCIEX plugin when vendor/sciex is
 # present) and ad-hoc signed, which is what macOS requires to launch an arm64 binary. It is not
@@ -13,9 +17,11 @@ ROOT="$(cd "$HERE/.." && pwd)"
 
 RID=""
 SKIP_PUBLISH=0
+TEST_BUILD=0
 for arg in "$@"; do
   case "$arg" in
     --skip-publish) SKIP_PUBLISH=1 ;;
+    --test) TEST_BUILD=1 ;;
     *) RID="$arg" ;;
   esac
 done
@@ -31,7 +37,13 @@ fi
 VERSION="${MILX_VERSION:-$(sed -n 's/.*<Version>\([^<]*\)<\/Version>.*/\1/p' "$ROOT/Directory.Build.props" | head -1)}"
 VERSION="${VERSION:-0.0.0}"
 PUBLISH="$ROOT/dist/milx-desktop-$RID"
-APP="$ROOT/dist/MIL-X.app"
+APP_NAME="MIL-X"
+BUNDLE_ID="io.github.pedronobrez.milx"
+if [ "$TEST_BUILD" = "1" ]; then
+  APP_NAME="MIL-X Test"
+  BUNDLE_ID="io.github.pedronobrez.milx.test"
+fi
+APP="$ROOT/dist/$APP_NAME.app"
 
 # 1. the published, self-contained application ------------------------------------------------
 if [ "$SKIP_PUBLISH" = "0" ]; then
@@ -64,6 +76,30 @@ cp "$WORK/MIL-X.icns" "$APP/Contents/Resources/MIL-X.icns"
 rm -rf "$APP"/Contents/MacOS/plugins/*/runtimes/win
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
+# SDL2 for the game controller: carried when this Mac has it, so the bundle works without Homebrew.
+# The application loads it at run time and runs without it, so a bundle built without is still whole.
+for sdl in "${MILX_SDL2_PATH:-}" /opt/homebrew/lib/libSDL2-2.0.0.dylib /usr/local/lib/libSDL2-2.0.0.dylib; do
+  if [ -n "$sdl" ] && [ -f "$sdl" ]; then
+    cp -L "$sdl" "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+    chmod u+w "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+    echo "[bundle] SDL2 for the game controller: $sdl"
+    # Homebrew's sdl2 is sdl2-compat: SDL2's interface over SDL3, which it opens as it loads, from
+    # beside itself first — and aborts the whole process when it is not there. So SDL3 comes too.
+    if grep -q "sdl2-compat" "$sdl"; then
+      sdl3="$(dirname "$sdl")/libSDL3.dylib"
+      if [ -f "$sdl3" ]; then
+        cp -L "$sdl3" "$APP/Contents/MacOS/libSDL3.dylib"
+        chmod u+w "$APP/Contents/MacOS/libSDL3.dylib"
+        echo "[bundle] SDL3 behind it (sdl2-compat): $sdl3"
+      else
+        rm -f "$APP/Contents/MacOS/libSDL2-2.0.0.dylib"
+        echo "[bundle] sdl2-compat without its SDL3 ($sdl3): left out, the controller needs SDL2 on the machine"
+      fi
+    fi
+    break
+  fi
+done
+
 document_type() { # <name> <extensions…> ; role and icon are the same for all of them
   local name="$1"; shift
   printf '    <dict>\n'
@@ -82,10 +118,10 @@ document_type() { # <name> <extensions…> ; role and icon are the same for all 
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>MIL-X</string>
-  <key>CFBundleDisplayName</key><string>MIL-X</string>
+  <key>CFBundleName</key><string>$APP_NAME</string>
+  <key>CFBundleDisplayName</key><string>$APP_NAME</string>
   <key>CFBundleExecutable</key><string>MIL-X</string>
-  <key>CFBundleIdentifier</key><string>io.github.pedronobrez.milx</string>
+  <key>CFBundleIdentifier</key><string>$BUNDLE_ID</string>
   <key>CFBundleIconFile</key><string>MIL-X</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
@@ -96,15 +132,27 @@ document_type() { # <name> <extensions…> ; role and icon are the same for all 
   <key>NSHighResolutionCapable</key><true/>
   <key>NSRequiresAquaSystemAppearance</key><false/>
   <key>NSHumanReadableCopyright</key><string>MIL-X — an open, cross-platform port of MS-DIAL. MS-DIAL is © RIKEN and UC Davis.</string>
+PLIST
+  if [ "$TEST_BUILD" = "1" ]; then
+    # a test build keeps its settings apart and claims no documents: Finder stays with the official app
+    cat <<PLIST
+  <key>LSEnvironment</key>
+  <dict>
+    <key>MILX_SETTINGS_DIR</key><string>$HOME/.config/MIL-X-test</string>
+  </dict>
   <key>CFBundleDocumentTypes</key>
   <array>
 PLIST
+  else
+    echo '  <key>CFBundleDocumentTypes</key>'
+    echo '  <array>'
   ROLE=Editor RANK=Owner     document_type "MIL-X project" milx
   # the project file's name before 1.0: opened here, but left to an OpenDIAL.app while one is installed
   ROLE=Editor RANK=Alternate document_type "OpenDIAL project" odproj
   ROLE=Viewer RANK=Alternate document_type "MS-DIAL project" mdproject
   ROLE=Viewer RANK=Alternate document_type "OpenQuant batch" oqproj opvproj
   ROLE=Viewer RANK=Alternate document_type "Mass spectrometry raw data" mzML mzml wiff wiff2 raw abf ibf cdf lcd qgd
+  fi
   cat <<'PLIST'
   </array>
 </dict>
@@ -123,7 +171,10 @@ codesign --verify --deep "$APP" && echo "[bundle] signature ok (ad-hoc)"
 # Let Finder pick up the new icon and document bindings straight away — but only while there is no
 # installed copy. Two registered bundles both claim .milx and Finder then picks either one.
 LSREGISTER=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
-if [ -d /Applications/MIL-X.app ]; then
+if [ "$TEST_BUILD" = "1" ]; then
+  "$LSREGISTER" -f "$APP" 2>/dev/null || true
+  echo "[bundle] test build: separate identifier, settings in ~/.config/MIL-X-test, no document types"
+elif [ -d /Applications/MIL-X.app ]; then
   "$LSREGISTER" -u "$APP" 2>/dev/null || true
   echo "[bundle] /Applications/MIL-X.app owns the document types; copy this build over it to update"
 else
@@ -132,4 +183,8 @@ fi
 touch "$APP"
 
 echo "[bundle] done: $APP"
-echo "         install with:  cp -R \"$APP\" /Applications/"
+if [ "$TEST_BUILD" = "1" ]; then
+  echo "         install with:  ditto \"$APP\" \"$HOME/Applications/$APP_NAME.app\""
+else
+  echo "         install with:  ditto \"$APP\" /Applications/MIL-X.app"
+fi

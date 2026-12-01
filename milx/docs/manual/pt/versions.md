@@ -15,6 +15,17 @@ nomeia.
 
 A versão atual. Acompanha o MS-DIAL 5.5.260817.
 
+**Revisão com um controle de videogame.** Um DualSense, lido pelo SDL2, como instrumento de
+revisão: o veredito nos botões frontais com L1 como shift para as tags mais brandas, a vista de
+retenção nos analógicos e gatilhos, uma barra de luz colorida por um índice de triagem da confiança
+da anotação, padrões de vibração para chegada, vereditos, bordas e fim da lista, dois dedos no
+touchpad para desenhar uma janela de integração ou medir Δm/z entre dois picos, e um mapa ao vivo
+dos botões na sua própria janela. Um modo navegação conduz o resto da aplicação com o mesmo
+controle — foco movido pela geometria, um teclado na tela, um navegador de arquivos interno no
+lugar dos painéis do macOS, os comandos do menu numa lista, o touchpad como trackpad — e
+`make-app-bundle.sh --test` constrói um *MIL-X Test* que instala ao lado da aplicação oficial.
+Veja [[game-controller]].
+
 **A linha de comando que o MIL-X partilha com o MIL-Q.** O `milx` implementa o contrato da suíte
 (`docs/CLI-CONTRACT.md`, `mil-cli/1`, byte a byte idêntico nos dois repositórios): `selftest`,
 `info`, `scans`, `xic`, `spectrum`, `isotopes`, `batch-xic`, `convert`, `export`, `serve`, e os

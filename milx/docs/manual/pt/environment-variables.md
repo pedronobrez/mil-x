@@ -24,6 +24,8 @@ partir de um terminal.
 | `MILX_SETTINGS_DIR` | a pasta de `settings.json` em vez de `~/.config/MIL-X` |
 | `MILX_CACHE` | a raiz do cache de varreduras de survey em vez de `~/Library/Caches/MIL-X` (o cache vive em `spectra` dentro dela) |
 | `MILX_THEME` | `dark` ou `light` para esta sessão, ignorando a configuração |
+| `MILX_GAMEPAD` | `0` mantém o controle de videogame desligado nesta sessão (veja [[game-controller]]) |
+| `MILX_SDL2_PATH` | a biblioteca SDL2 pela qual o controle é lido, em vez da cópia do bundle ou da do Homebrew |
 
 ## Dados brutos
 

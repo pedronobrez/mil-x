@@ -10,6 +10,18 @@ public partial class IonTableView : UserControl
         InitializeComponent();
         DataContextChanged += (_, _) => TellTheViewModelHowTheRowsAreSorted();
         AttachedToVisualTree += (_, _) => TellTheViewModelHowTheRowsAreSorted();
+        Table.SelectionChanged += (_, _) => FollowTheSelection();
+    }
+
+    /// <summary>
+    /// The selection is moved from outside the grid as often as inside it: Confirm ▸, Next unreviewed,
+    /// the game controller's stick. The grid only scrolls for its own keys, so the row is brought
+    /// into view here, and the scroll bar is the reader's sense of how far down the list they are.
+    /// </summary>
+    private void FollowTheSelection()
+    {
+        var grid = Table;
+        if (grid.SelectedItem is { } row) grid.ScrollIntoView(row, null);
     }
 
     /// <summary>The grid itself, so the shell can save and restore the column order.</summary>

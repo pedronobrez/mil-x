@@ -193,6 +193,32 @@ public class PolarityWorkspaceTests
     }
 
     [AvaloniaFact]
+    public void The_ion_table_scrolls_to_a_feature_selected_from_outside_it()
+    {
+        var vm = new AnalyticsViewModel(new RawDataCache());
+        var samples = Samples();
+        var folder = Path.Combine(Path.GetTempPath(), "milx-scroll-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        vm.LoadForTest(Enumerable.Range(1, 300).Select(i => Row(i, "Unknown", 300 + i, 1 + i * 0.01, "[M+H]+", Flat, 30, samples)).ToArray(),
+            samples, CurationStore.Load(Path.Combine(folder, "AlignResult-1.arf")));
+
+        var window = new Window { Width = 1400, Height = 500, Content = new IonTableView { DataContext = vm } };
+        window.Show();
+        window.UpdateLayout();
+        var grid = window.GetVisualDescendants().OfType<DataGrid>().Single();
+        var bar = grid.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().First(b => b.Orientation == Avalonia.Layout.Orientation.Vertical);
+        Assert.Equal(0, bar.Value);
+
+        // what the controller's stick does: the selection moves in the view model, far below the fold
+        vm.SelectedRow = vm.IonRows[250];
+        Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.True(bar.Value > 0, "the scroll bar stayed at the top");
+        Assert.Contains(grid.GetVisualDescendants().OfType<DataGridRow>(), r => ReferenceEquals(r.DataContext, vm.IonRows[250]) && r.IsVisible);
+        window.Close();
+    }
+
+    [AvaloniaFact]
     public void Linking_builds_the_matrix_the_statistics_are_computed_on()
     {
         var (vm, _) = NewAnalytics();

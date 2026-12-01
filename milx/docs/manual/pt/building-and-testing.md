@@ -23,6 +23,19 @@ aberto em toda a árvore upstream. O pacote é autocontido e assinado ad-hoc, qu
 Silicon precisa para o correr; não é notarizado. A versão vem de `milx/Directory.Build.props`
 e é carimbada na aplicação, no pacote e na página [[versions]] deste manual.
 
+Uma versão em teste instala ao lado da oficial sem tocá-la:
+
+```bash
+bash milx/scripts/make-app-bundle.sh --test   # -> milx/dist/MIL-X Test.app
+ditto "milx/dist/MIL-X Test.app" "$HOME/Applications/MIL-X Test.app"
+```
+
+O *MIL-X Test* tem nome e identificador de pacote próprios, guarda as configurações em
+`~/.config/MIL-X-test` (assim os projetos recentes, o layout e o tema da aplicação oficial ficam
+intocados) e não reivindica nenhum tipo de documento, de modo que o Finder continua abrindo arquivos
+`.milx` e dados brutos no MIL-X oficial. Projetos são arquivos compartilhados: abra uma cópia quando
+uma versão em teste puder salvar por cima de um.
+
 Para desenvolver sem publicar:
 
 ```bash

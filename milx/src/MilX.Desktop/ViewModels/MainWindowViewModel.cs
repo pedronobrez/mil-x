@@ -45,6 +45,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
         // linking a polarity changes what the statistics are computed on, so they are rebuilt
         Analytics.PolarityLinkChanged += (_, _) => LoadStatistics();
         Run = new RunViewModel();
+        // the game controller reads the review; it starts reading once the window is up (MainWindow)
+        Gamepad = new GamepadViewModel(this, settings);
         Samples.Changed += (_, _) => { if (!_loading) IsDirty = true; };
         Method.Changed += (_, _) => { if (!_loading) IsDirty = true; Samples.DefaultAcquisition = Method.Parameters.AcquisitionType; };
         Run.LogLines.CollectionChanged += (_, _) => OnPropertyChanged(nameof(LogLines));
@@ -75,6 +77,8 @@ public sealed partial class MainWindowViewModel : ViewModelBase
     public AnalyticsViewModel Analytics { get; }
     public StatisticsViewModel Statistics { get; }
     public RunViewModel Run { get; }
+    /// <summary>The DualSense (or any SDL game controller) as a review instrument.</summary>
+    public GamepadViewModel Gamepad { get; }
     /// <summary>The manual, loaded on first use: the pages are embedded, so this is a few milliseconds.</summary>
     public Help.HelpViewModel? Help { get; private set; }
     public ObservableCollection<RecentProject> RecentProjects { get; } = new();

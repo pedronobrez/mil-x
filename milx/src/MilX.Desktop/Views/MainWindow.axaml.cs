@@ -93,7 +93,60 @@ public partial class MainWindow : Window
             else Opened += (_, _) => Dispatcher.UIThread.Post(() => { if (_vm?.Settings.Current.IonTableDetached == true) DetachIonTable(true); });
         }
         _vm.GatherReport = GatherReport;
+        AttachGamepad(_vm);
         AttachProbe(_vm);
+    }
+
+    private ControllerWindow? _controllerWindow;
+
+    /// <summary>
+    /// Starts the game controller once the window is on screen, and lets Options on the controller
+    /// open and close its map. The controller only acts while one of MIL-X's own windows is active.
+    /// </summary>
+    private void AttachGamepad(MainWindowViewModel vm)
+    {
+        vm.Gamepad.ToggleWindow = () =>
+        {
+            if (_controllerWindow is null)
+            {
+                _controllerWindow = new ControllerWindow(vm.Gamepad);
+                _controllerWindow.Closed += (_, _) => _controllerWindow = null;
+                _controllerWindow.Show(this);
+            }
+            else if (_controllerWindow.IsActive)
+            {
+                _controllerWindow.Close();
+            }
+            else
+            {
+                _controllerWindow.Activate();
+            }
+        };
+        // Between a dialog closing and the window under it becoming key again no window says it is
+        // active, though the application still is in front: the application's own word counts as well.
+        var applicationInFront = false;
+        if (Application.Current?.TryGetFeature(typeof(Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime)) is Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime life)
+        {
+            life.Activated += (_, e) => { if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) applicationInFront = true; };
+            life.Deactivated += (_, e) => { if (e.Kind == Avalonia.Controls.ApplicationLifetimes.ActivationKind.Background) applicationInFront = false; };
+        }
+        bool AnyOwnWindowActive() =>
+            applicationInFront
+            || (Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop
+                ? desktop.Windows.Any(w => w.IsActive)
+                : IsActive);
+        // navigation mode: the whole interface from the controller
+        var navigator = new GamepadNavigator(this, vm);
+        vm.Gamepad.Navigator = navigator;
+        vm.Gamepad.DialogInFront = () =>
+        {
+            var front = navigator.ActiveWindow;
+            return front is not MainWindow && front is not ControllerWindow && front is not IonTableWindow;
+        };
+        // nothing of the controller's is drawn until one is connected: the view model says when
+        if (IsVisible) vm.Gamepad.Start(AnyOwnWindowActive);
+        else Opened += (_, _) => vm.Gamepad.Start(AnyOwnWindowActive);
+        Closed += (_, _) => vm.Gamepad.Shutdown();
     }
 
     /// <summary>
