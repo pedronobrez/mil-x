@@ -46,8 +46,8 @@ descrever um mapa que o controle não tem. Ele segue o idioma do manual.
 
 | Controle | Sozinho | Com L1 segurado |
 | --- | --- | --- |
-| ✕ Xis | Confirmar e avançar | Tag: espectro de baixa qualidade |
-| ○ Círculo | Anotação errada e avançar | Tag: coeluição |
+| ✕ Xis | Confirmar e avançar (de novo numa feature já confirmada: retira a confirmação e fica nela) | Tag: espectro de baixa qualidade |
+| ○ Círculo | Anotação errada e avançar (de novo numa feature já rejeitada: retira e fica nela) | Tag: coeluição |
 | □ Quadrado | Ampliar a amostra em foco | Tag: sobreanotação |
 | △ Triângulo | Reintegrar todas as amostras com a janela das caixas | Reintegrar só esta amostra |
 | Direcional → / ← | Próxima / anterior feature (segurado: repete) | Próximo / anterior workspace: sai da revisão |
@@ -66,10 +66,11 @@ ele; desligue isso em Ajustes do Sistema ▸ Controles de Jogo se atrapalhar.
 
 Os controles analógicos:
 
-- **Analógico esquerdo** — esquerda e direita deslocam o tempo de retenção dos painéis de pico,
-  devagar perto do centro e rápido na borda; cima e baixo viram as páginas dos painéis.
-- **Analógico direito** — cima e baixo percorrem as features, mais rápido quanto mais empurrado;
-  esquerda e direita mudam a amostra em foco.
+- **Analógico esquerdo** — cima e baixo percorrem as features, mais rápido quanto mais empurrado,
+  para o polegar direito ficar nos botões de veredito; esquerda e direita deslocam o tempo de
+  retenção dos painéis de pico, devagar perto do centro e rápido na borda.
+- **Analógico direito** — esquerda e direita mudam a amostra em foco; cima e baixo viram as
+  páginas dos painéis.
 - **L2 / R2** — zoom out e in; a pressão é a velocidade.
 - **L1 segurado + os dois analógicos** — as duas bordas da janela de integração, uma sob cada
   polegar: o analógico esquerdo move onde ela começa, o direito onde termina. Um toque leve move um
@@ -237,7 +238,9 @@ aplica a todas as amostras, ou **L1 + △** só à amostra em foco — a mesma r
 
 ## Medindo Δm/z com dois dedos
 
-Com a aba de evidência **MS/MS** ou **Isotopes** à mostra, o mesmo gesto vira uma régua. Cada dedo
+Com a aba de evidência **MS/MS** ou **Isotopes** à mostra, segure **L1** ao pousar os dois dedos e
+o gesto vira uma régua (o L1 pode ser solto depois que eles pousam). Sem L1, dois dedos sempre
+desenham a janela de integração, seja qual for a aba à mostra. Cada dedo
 se prende a um pico — o mais alto dentro de um pequeno raio, porque o pico que vale medir é o que se
 destaca — e a janela do controle desenha o espectro na mesma faixa do touchpad, com os dois picos
 marcados. A distância recebe um nome quando bate, dentro da tolerância de centroide do run (MS1 em

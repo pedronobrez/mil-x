@@ -92,8 +92,8 @@ public static class ControllerMap
 {
     public static readonly IReadOnlyList<ButtonBinding> Buttons = new ButtonBinding[]
     {
-        new(PadButton.Cross, false, GamepadAction.ConfirmAndNext, "Confirm, next feature", "Confirmar e avançar"),
-        new(PadButton.Circle, false, GamepadAction.RejectAndNext, "Misannotation, next feature", "Anotação errada e avançar"),
+        new(PadButton.Cross, false, GamepadAction.ConfirmAndNext, "Confirm, next feature · again: take it back", "Confirmar e avançar · de novo: retira"),
+        new(PadButton.Circle, false, GamepadAction.RejectAndNext, "Misannotation, next feature · again: take it back", "Anotação errada e avançar · de novo: retira"),
         new(PadButton.Triangle, false, GamepadAction.ApplyWindowToAll, "Re-integrate all samples", "Reintegrar todas as amostras"),
         new(PadButton.Square, false, GamepadAction.ToggleMagnify, "Magnify sample in focus", "Ampliar amostra em foco"),
 
@@ -169,12 +169,12 @@ public static class ControllerMap
     public static readonly IReadOnlyList<AnalogBinding> Analog = new AnalogBinding[]
     {
         new("L1", "Hold: second layer (grey labels) · with the sticks: the window's edges", "Segurar: segunda camada (rótulos cinza) · com os analógicos: as bordas da janela"),
-        new("LeftStick", "← → pan retention time · ↑ ↓ panel pages · L1: left edge of the window", "← → desloca o RT · ↑ ↓ páginas de painéis · L1: borda esquerda da janela"),
-        new("RightStick", "↑ ↓ browse features · ← → sample in focus · L1: right edge of the window", "↑ ↓ percorre features · ← → amostra em foco · L1: borda direita da janela"),
+        new("LeftStick", "↑ ↓ browse features · ← → pan retention time · L1: left edge of the window", "↑ ↓ percorre features · ← → desloca o RT · L1: borda esquerda da janela"),
+        new("RightStick", "↑ ↓ panel pages · ← → sample in focus · L1: right edge of the window", "↑ ↓ páginas de painéis · ← → amostra em foco · L1: borda direita da janela"),
         new("L2", "Zoom out (pressure = speed)", "Zoom out (pressão = velocidade)"),
         new("R2", "Zoom in (pressure = speed)", "Zoom in (pressão = velocidade)"),
-        new("Touchpad", "Peaks: two fingers draw the integration window · MS/MS, Isotopes: two fingers measure Δm/z",
-                        "Picos: dois dedos desenham a janela de integração · MS/MS, Isótopos: dois dedos medem Δm/z"),
+        new("Touchpad", "Two fingers draw the integration window · L1 + two fingers on MS/MS or Isotopes: measure Δm/z",
+                        "Dois dedos desenham a janela de integração · L1 + dois dedos em MS/MS ou Isótopos: medem Δm/z"),
         new("LightBar", "Dim: confidence in the annotation (red → green) · bright green / red: your verdict", "Fraca: confiança na anotação (vermelho → verde) · verde / vermelho forte: seu veredito"),
     };
 

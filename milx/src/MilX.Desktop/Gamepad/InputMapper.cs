@@ -177,11 +177,12 @@ public sealed class InputMapper
             return frame;
         }
 
-        // the right stick browses: up and down step through features, left and right through samples
-        StickSteps(frame, "ry", Shape(state.RightY), dt, GamepadAction.NextFeature, GamepadAction.PreviousFeature);
+        // the left stick's vertical axis steps through the features, so the right thumb never has to
+        // leave the verdict buttons during a pass
+        StickSteps(frame, "ly", Shape(state.LeftY), dt, GamepadAction.NextFeature, GamepadAction.PreviousFeature);
+        // the right stick: left and right through the samples, up and down through the pages of peak panels
         StickSteps(frame, "rx", Shape(state.RightX), dt, GamepadAction.NextSample, GamepadAction.PreviousSample);
-        // the left stick's vertical axis turns the pages of the peak panels
-        StickSteps(frame, "ly", Shape(state.LeftY), dt, GamepadAction.NextPage, GamepadAction.PreviousPage);
+        StickSteps(frame, "ry", Shape(state.RightY), dt, GamepadAction.NextPage, GamepadAction.PreviousPage);
 
         var lx = Shape(state.LeftX);
         frame.Pan = lx * Math.Abs(lx);

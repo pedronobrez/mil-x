@@ -304,10 +304,12 @@ public sealed partial class GamepadViewModel : ViewModelBase
         {
             case GamepadAction.ConfirmAndNext:
                 if (Analytics.SelectedRow is null) { Play(HapticPatterns.Refused); return; }
+                if (Analytics.SelectedRow.IsConfirmed) { TakeBack(PeakSpotTagKind.Confirmed); return; }
                 Navigate(HapticPatterns.Confirm, () => Analytics.ConfirmAndNextCommand.Execute(null));
                 break;
             case GamepadAction.RejectAndNext:
                 if (Analytics.SelectedRow is null) { Play(HapticPatterns.Refused); return; }
+                if (Analytics.SelectedRow.IsRejected) { TakeBack(PeakSpotTagKind.Misannotation); return; }
                 Navigate(HapticPatterns.Reject, () => Analytics.RejectAndNextCommand.Execute(null));
                 break;
             case GamepadAction.TagLowQuality: Tag(PeakSpotTagKind.LowQualitySpectrum); break;
@@ -355,6 +357,20 @@ public sealed partial class GamepadViewModel : ViewModelBase
                 break;
             case GamepadAction.TouchpadCommit: Commit(); break;
         }
+    }
+
+    /// <summary>
+    /// The same verdict pressed again on a feature that already has it takes it back, and stays on
+    /// the feature: the answer was a mistake, and the next press is the right one.
+    /// </summary>
+    private void TakeBack(PeakSpotTagKind verdict)
+    {
+        Analytics.ToggleTagFromPad(verdict);
+        LastAction = Language == "pt"
+            ? (verdict == PeakSpotTagKind.Confirmed ? "Confirmação retirada" : "Anotação errada retirada")
+            : (verdict == PeakSpotTagKind.Confirmed ? "Confirmation taken back" : "Misannotation taken back");
+        Play(HapticPatterns.Tag);
+        UpdateConfidence();
     }
 
     // ------------------------------------------------------------------ the window's edges under the thumbs
@@ -580,7 +596,7 @@ public sealed partial class GamepadViewModel : ViewModelBase
         else if (e.PropertyName == nameof(AnalyticsViewModel.EvidenceTab) || e.PropertyName == nameof(AnalyticsViewModel.MagnifiedPanel))
         {
             TouchModeText = Analytics.TouchpadMeasures
-                ? (Language == "pt" ? "Touchpad: régua de Δm/z" : "Touchpad: Δm/z ruler")
+                ? (Language == "pt" ? "Touchpad: janela de integração · L1: régua de Δm/z" : "Touchpad: integration window · L1: Δm/z ruler")
                 : (Language == "pt" ? "Touchpad: janela de integração" : "Touchpad: integration window");
         }
     }
@@ -717,7 +733,9 @@ public sealed partial class GamepadViewModel : ViewModelBase
         if (frame.TwoFingersBegan)
         {
             _gestureCommitted = false;
-            _gestureIsRuler = Analytics.TouchpadMeasures;
+            // The peak panels are always on screen, so two fingers always draw the integration window.
+            // The ruler is the second layer: L1 held as the fingers land, with a spectrum on show.
+            _gestureIsRuler = frame.L1Held && Analytics.TouchpadMeasures;
             _gestureView = Analytics.CurrentRtView();
             _touchWindow.Reset();
             _lastRulerMatch = null;
@@ -776,7 +794,9 @@ public sealed partial class GamepadViewModel : ViewModelBase
         }
         if (_touchWindow.IsValid && !_gestureCommitted)
         {
-            // the shaded preview stays on the panels: it is the window △ will apply
+            // the shaded preview stays on the panels: it is the window △ will apply. It is drawn again
+            // here because pressing the pad can lift a finger for a frame, which had taken it away.
+            Analytics.PreviewIntegrationWindow(_touchWindow.From, _touchWindow.To);
             Analytics.SetIntegrationWindow(_touchWindow.From, _touchWindow.To);
             _gestureCommitted = true;
             Play(HapticPatterns.Commit);

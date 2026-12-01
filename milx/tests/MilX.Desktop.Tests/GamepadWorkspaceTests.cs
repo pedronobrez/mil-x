@@ -96,6 +96,26 @@ public class GamepadWorkspaceTests
         Assert.Equal(PadMode.Navigate, vm.Gamepad.Mode);
     }
 
+    [AvaloniaFact]
+    public void Two_fingers_are_the_ruler_only_with_L1()
+    {
+        var vm = WithResults();
+        vm.SelectedWorkspace = 1;
+        Assert.Equal(AnalyticsViewModel.Ms2Tab, vm.Analytics.EvidenceTab);
+        MappedFrame Two(bool l1) => new()
+        {
+            Finger1 = new TouchFinger(true, 0.3, 0.5),
+            Finger2 = new TouchFinger(true, 0.6, 0.5),
+            TwoFingersBegan = true,
+            L1Held = l1,
+        };
+        // the MS/MS tab is the one on show by default: without L1 the gesture is still the window
+        vm.Gamepad.HandleFrame(Two(false), 0.016);
+        Assert.Equal(string.Empty, vm.Gamepad.RulerText);
+        vm.Gamepad.HandleFrame(Two(true), 0.016);
+        Assert.NotEqual(string.Empty, vm.Gamepad.RulerText);
+    }
+
     /// <summary>What Views/GamepadNavigator does with L1 and R1 in the main window.</summary>
     private sealed class StepsWorkspaces : IUiNavigator
     {

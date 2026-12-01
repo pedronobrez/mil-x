@@ -46,8 +46,8 @@ cannot describe a layout the controller does not have. It follows the manual's l
 
 | Control | Alone | With L1 held |
 | --- | --- | --- |
-| ✕ Cross | Confirm, next feature | Tag: low quality spectrum |
-| ○ Circle | Misannotation, next feature | Tag: coelution |
+| ✕ Cross | Confirm, next feature (pressed again on a confirmed feature: takes the confirmation back and stays) | Tag: low quality spectrum |
+| ○ Circle | Misannotation, next feature (pressed again on a rejected feature: takes it back and stays) | Tag: coelution |
 | □ Square | Magnify the sample in focus | Tag: overannotation |
 | △ Triangle | Re-integrate all samples with the window in the boxes | Re-integrate this sample only |
 | D-pad → / ← | Next / previous feature (held: repeats) | Next / previous workspace: leaves the review |
@@ -66,10 +66,11 @@ off in System Settings ▸ Game Controllers if it gets in the way.
 
 The analogue controls:
 
-- **Left stick** — left and right pan the retention time of the peak panels, slowly near the
-  centre and fast at the edge; up and down turn the pages of the panels.
-- **Right stick** — up and down step through the features, faster the further it is pushed; left
-  and right move the sample in focus.
+- **Left stick** — up and down step through the features, faster the further it is pushed, so the
+  right thumb stays on the verdict buttons; left and right pan the retention time of the peak
+  panels, slowly near the centre and fast at the edge.
+- **Right stick** — left and right move the sample in focus; up and down turn the pages of the
+  panels.
 - **L2 / R2** — zoom out and in; the pressure is the speed.
 - **L1 held + the two sticks** — the two edges of the integration window, one under each thumb:
   the left stick moves where it starts, the right stick where it ends. A light push moves a
@@ -233,7 +234,9 @@ it to every sample, or **L1 + △** to the sample in focus — the same re-integ
 
 ## Measuring Δm/z with two fingers
 
-With the **MS/MS** or **Isotopes** evidence tab showing, the same gesture becomes a ruler. Each
+With the **MS/MS** or **Isotopes** evidence tab showing, hold **L1** as the two fingers land and
+the gesture becomes a ruler (L1 can be let go once they are down). Without L1 two fingers always
+draw the integration window, whichever tab is showing. Each
 finger is snapped to a peak — the tallest within a small radius of it, because the peak worth
 measuring is the one that stands out — and the controller window draws the spectrum across the same
 range as the touchpad, with the two peaks marked. The distance is named when it matches, within the

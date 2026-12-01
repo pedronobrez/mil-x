@@ -103,17 +103,25 @@ public class GamepadTests
     }
 
     [Fact]
-    public void The_right_stick_browses_faster_the_further_it_is_pushed()
+    public void The_left_stick_browses_faster_the_further_it_is_pushed()
     {
         int Steps(double y)
         {
             var m = new InputMapper();
             var n = 0;
-            for (var i = 0; i < 60; i++) n += m.Update(GamepadState.Idle with { RightY = y }, 1 / 60.0).Actions.Count(a => a == GamepadAction.NextFeature);
+            for (var i = 0; i < 60; i++) n += m.Update(GamepadState.Idle with { LeftY = y }, 1 / 60.0).Actions.Count(a => a == GamepadAction.NextFeature);
             return n;
         }
         Assert.True(Steps(1.0) > Steps(0.65));
         Assert.Equal(0, Steps(0.3));
+    }
+
+    [Fact]
+    public void The_right_stick_turns_the_pages_and_leaves_the_features_alone()
+    {
+        var f = new InputMapper().Update(GamepadState.Idle with { RightY = 1 }, 0.016);
+        Assert.Contains(GamepadAction.NextPage, f.Actions);
+        Assert.DoesNotContain(GamepadAction.NextFeature, f.Actions);
     }
 
     [Fact]
